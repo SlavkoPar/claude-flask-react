@@ -1,6 +1,7 @@
 import { Button } from 'react-bootstrap'
 import docIcon from '../../assets/Doc.svg'
 import { SERVER_URL } from '../../config'
+import { downloadLabel } from '../../utils/textFormat'
 
 export default function Row({ document, isOwner, onEdit, onDelete }) {
   return (
@@ -19,7 +20,7 @@ export default function Row({ document, isOwner, onEdit, onDelete }) {
           rel="noreferrer"
           className="document-row-link"
         >
-          Download original PDF
+          {downloadLabel(document.pdf_filename)}
         </a>
       )}
       {isOwner && (

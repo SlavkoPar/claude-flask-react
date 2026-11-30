@@ -491,6 +491,9 @@ def documents_get(document_id):
     return jsonify(document)
 
 
+UNSUPPORTED_FILE_ERROR = "A PDF or text file is required (" + ", ".join(claude_client.TEXT_EXTENSIONS) + ")"
+
+
 def _read_pdf_upload():
     file = request.files.get("file")
     if not file or not file.filename:
@@ -505,7 +508,7 @@ def _upload_pdf_for_claude(pdf_filename, pdf_data):
     if not pdf_data:
         return None
     try:
-        return claude_client.upload_pdf(pdf_filename, pdf_data)
+        return claude_client.upload_file(pdf_filename, pdf_data)
     except Exception as e:
         logger.warning("documents: Anthropic upload failed for %r, continuing without it: %s", pdf_filename, e)
         return None
@@ -520,6 +523,8 @@ def documents_create():
     if error:
         return jsonify({"error": error, "values": values}), 400
     pdf_filename, pdf_data = _read_pdf_upload()
+    if pdf_filename and not claude_client.is_supported_file(pdf_filename):
+        return jsonify({"error": UNSUPPORTED_FILE_ERROR, "values": values}), 400
     claude_file_id = _upload_pdf_for_claude(pdf_filename, pdf_data)
     document_id = create_document(
         user_id, values["group_id"], values["description"], values["content"], values["link"],
@@ -542,6 +547,8 @@ def documents_update(document_id):
     if error:
         return jsonify({"error": error, "values": values}), 400
     pdf_filename, pdf_data = _read_pdf_upload()
+    if pdf_filename and not claude_client.is_supported_file(pdf_filename):
+        return jsonify({"error": UNSUPPORTED_FILE_ERROR, "values": values}), 400
     claude_file_id = _upload_pdf_for_claude(pdf_filename, pdf_data)
     update_document(
         document_id, values["group_id"], values["description"], values["content"], values["link"],
@@ -569,13 +576,20 @@ def documents_extract_pdf():
     if not _current_user_id():
         return jsonify({"error": "Not authenticated"}), 401
     file = request.files.get("file")
-    if not file or not file.filename.lower().endswith(".pdf"):
-        return jsonify({"error": "A PDF file is required"}), 400
-    try:
-        reader = PdfReader(file.stream)
-        pages = [page.extract_text() or "" for page in reader.pages]
-    except Exception:
-        return jsonify({"error": "Could not read PDF file"}), 400
+    if not file or not claude_client.is_supported_file(file.filename):
+        return jsonify({"error": UNSUPPORTED_FILE_ERROR}), 400
+    if claude_client.is_pdf(file.filename):
+        try:
+            reader = PdfReader(file.stream)
+            pages = [page.extract_text() or "" for page in reader.pages]
+        except Exception:
+            return jsonify({"error": "Could not read PDF file"}), 400
+    else:
+        # Text files have no pages — the whole file is a single "page".
+        try:
+            pages = [claude_client.decode_text(file.read())]
+        except ValueError:
+            return jsonify({"error": "Could not read file as text"}), 400
     content = json.dumps({"filename": file.filename, "pages": pages}, ensure_ascii=False)
     return jsonify({"content": content})
 
@@ -588,11 +602,17 @@ def documents_get_pdf(document_id):
         return jsonify({"error": "Document not found"}), 404
     pdf = get_document_pdf(document_id)
     if not pdf:
-        return jsonify({"error": "No PDF stored for this document"}), 404
+        return jsonify({"error": "No file stored for this document"}), 404
+    filename = pdf["pdf_filename"] or "document.pdf"
+    if claude_client.is_pdf(filename):
+        return send_file(io.BytesIO(pdf["pdf_data"]), mimetype="application/pdf", download_name=filename)
+    # Text uploads (which may be HTML) are always sent as a plain-text
+    # attachment so the browser never renders them on this origin.
     return send_file(
         io.BytesIO(pdf["pdf_data"]),
-        mimetype="application/pdf",
-        download_name=pdf["pdf_filename"] or "document.pdf",
+        mimetype="text/plain",
+        as_attachment=True,
+        download_name=filename,
     )
 
 
@@ -762,7 +782,7 @@ def chat():
         else:
             pdf = get_document_pdf(document_id)
             if pdf:
-                file_id = claude_client.upload_pdf(pdf["pdf_filename"], pdf["pdf_data"])
+                file_id = claude_client.upload_file(pdf["pdf_filename"], pdf["pdf_data"])
                 set_document_claude_file_id(document_id, file_id)
                 file_ids.append(file_id)
 

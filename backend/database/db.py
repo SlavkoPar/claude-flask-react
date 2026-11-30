@@ -811,7 +811,7 @@ def backfill_document_groups():
 def get_documents(name=None, group_id=None):
     conn = get_db()
     columns = (
-        "d.id, d.user_id, d.group_id, g.name AS group_name, d.description, d.link, d.created_at, "
+        "d.id, d.user_id, d.group_id, g.name AS group_name, d.description, d.link, d.created_at, d.pdf_filename, "
         "(d.pdf_data IS NOT NULL) AS has_pdf"
     )
     sql = f"SELECT {columns} FROM documents d LEFT JOIN groups g ON g.id = d.group_id WHERE 1=1"

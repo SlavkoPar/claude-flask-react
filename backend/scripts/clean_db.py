@@ -94,7 +94,7 @@ def main():
         description = os.path.splitext(filename)[0].replace("_", " ").strip()
 
         try:
-            claude_file_id = claude_client.upload_pdf(filename, pdf_data)
+            claude_file_id = claude_client.upload_file(filename, pdf_data)
         except Exception as e:
             logger.warning("clean_db: Anthropic upload failed for %r, continuing without it: %s", filename, e)
             claude_file_id = None

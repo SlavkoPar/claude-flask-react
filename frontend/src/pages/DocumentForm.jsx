@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Container, Form, Button, Alert } from 'react-bootstrap'
 import { SERVER_URL } from '../config'
-import { extractDisplayText, withLineBreaks } from '../utils/textFormat'
+import { extractDisplayText, withLineBreaks, UPLOAD_ACCEPT } from '../utils/textFormat'
 
 async function extractPdf(file) {
   const formData = new FormData()
@@ -13,7 +13,7 @@ async function extractPdf(file) {
     body: formData,
   })
   const data = await res.json()
-  if (!res.ok) throw new Error(data.error || 'Failed to read PDF')
+  if (!res.ok) throw new Error(data.error || 'Failed to read file')
   return data.content
 }
 
@@ -52,7 +52,7 @@ export default function DocumentForm() {
       setValues(v => ({
         ...v,
         content: extractDisplayText(content),
-        description: file.name.replace(/\.pdf$/i, ''),
+        description: file.name.replace(/\.[^.]+$/, ''),
       }))
     } catch (err) {
       setError(err.message)
@@ -117,10 +117,10 @@ export default function DocumentForm() {
           </Form.Select>
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Upload PDF</Form.Label>
+          <Form.Label>Upload PDF or text file</Form.Label>
           <Form.Control
             type="file"
-            accept="application/pdf"
+            accept={UPLOAD_ACCEPT}
             className="form-input"
             onChange={handleFileChange}
             disabled={extracting}

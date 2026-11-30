@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "claude-sonnet-5"
+DEFAULT_MODEL = "claude-fable-5-2"
 MAX_DOCUMENT_CHARS = 8000  # per-document cost guard, not a feature
 
 _client: Optional[Anthropic] = None
@@ -30,6 +30,21 @@ def _get_client() -> Anthropic:
 
 def _model_name() -> str:
     return os.environ.get("MODEL", DEFAULT_MODEL)
+
+
+DEFAULT_ANSWER_LANGUAGE = "Serbian, written in Latin script (latinica)"
+
+
+def _language_instruction() -> str:
+    """System prompt fixing the language Claude writes in. Override the
+    default with the ANSWER_LANGUAGE env var (e.g. ANSWER_LANGUAGE=English)."""
+    language = os.environ.get("ANSWER_LANGUAGE", DEFAULT_ANSWER_LANGUAGE)
+    return (
+        f"Write all of your output in {language}, even when the source "
+        "documents or the user's text are in another language. Use a "
+        "different language only if the user explicitly asks for one. Keep "
+        "product names, code and other proper names in their original form."
+    )
 
 
 class DocumentExtraction(BaseModel):
@@ -98,6 +113,7 @@ def extract_filter_matches(filter_text: str, documents: list[dict]) -> list[Docu
         response = _get_client().messages.parse(
             model=_model_name(),
             max_tokens=4096,
+            system=_language_instruction(),
             messages=[{"role": "user", "content": prompt}],
             output_format=FilterExtractionResult,
         )
@@ -119,12 +135,52 @@ def extract_filter_matches(filter_text: str, documents: list[dict]) -> list[Docu
 FILES_API_BETA = "files-api-2025-04-14"
 
 
-def upload_pdf(filename: str, data: bytes) -> str:
-    """Uploads a PDF via the Anthropic Files API. Returns the file_id, which
-    can be referenced as a `document` content block in later messages instead
-    of re-sending the raw bytes."""
+# Text formats accepted for upload alongside PDF. A `document` content block
+# only takes PDF or plain text, so all of these are sent to Claude as
+# text/plain (UTF-8) whatever their extension.
+TEXT_EXTENSIONS = (
+    ".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".json", ".xml",
+    ".html", ".htm", ".yaml", ".yml", ".ini", ".log",
+)
+
+
+def is_pdf(filename: Optional[str]) -> bool:
+    return bool(filename) and filename.lower().endswith(".pdf")
+
+
+def is_text_file(filename: Optional[str]) -> bool:
+    return bool(filename) and filename.lower().endswith(TEXT_EXTENSIONS)
+
+
+def is_supported_file(filename: Optional[str]) -> bool:
+    return is_pdf(filename) or is_text_file(filename)
+
+
+def decode_text(data: bytes) -> str:
+    """Decodes an uploaded text file. Raises ValueError if it looks binary."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16")
+    if b"\x00" in data:
+        raise ValueError("file is not text")
+    for encoding in ("utf-8-sig", "cp1250"):
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("latin-1")
+
+
+def upload_file(filename: str, data: bytes) -> str:
+    """Uploads a PDF or text file via the Anthropic Files API. Returns the
+    file_id, which can be referenced as a `document` content block in later
+    messages instead of re-sending the raw bytes."""
+    if is_pdf(filename):
+        mime_type = "application/pdf"
+    else:
+        data = decode_text(data).encode("utf-8")
+        mime_type = "text/plain"
     uploaded = _get_client().beta.files.upload(
-        file=(filename, data, "application/pdf"),
+        file=(filename, data, mime_type),
         betas=[FILES_API_BETA],
     )
     return uploaded.id
@@ -132,7 +188,7 @@ def upload_pdf(filename: str, data: bytes) -> str:
 
 def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None) -> str:
     """messages: [{"role": "user"|"assistant", "content": str}, ...] (the
-    Chat.jsx contract). file_ids: Files-API PDF ids (from upload_pdf) attached
+    Chat.jsx contract). file_ids: Files-API ids (from upload_file) attached
     as native document context on the final (current) user turn only —
     earlier turns are sent as plain text history. Returns the reply text.
     Raises ExtractionError (or InsufficientCreditsError) on any API failure."""
@@ -150,6 +206,7 @@ def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None) -> st
         response = _get_client().beta.messages.create(
             model=_model_name(),
             max_tokens=1024,
+            system=_language_instruction(),
             messages=[*history, {"role": "user", "content": content}],
             betas=[FILES_API_BETA],
         )

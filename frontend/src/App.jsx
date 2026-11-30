@@ -41,7 +41,7 @@ function Home() {
             <use href="/icons.svg#documentation-icon"></use>
           </svg> */}
           <p>
-            I used `Claude` for FrontEnd/BackEnd development, but also `claude-sonnet-5 & Anthropic Files API` on the Backend to find `Questions & Answers`.
+            I used `Claude` for FrontEnd/BackEnd development, but also `claude-fable-5.2 & Anthropic Files API` on the Backend to find `Questions & Answers`.
           </p>
           <p>
             I tried to be `less specific` about `Claude`, trying to force Claude to ask me as many questions as possible, but I didn't really succeed.
@@ -53,7 +53,7 @@ function Home() {
             `Q&A maintenance` allows maintaining of questions and answers that customers already asked and answered.
           </p>
           <p>
-            Inside of right SideBar you can ask a question like: `remote controller`, and Claude-Sonnet will search upopaded `pdf` files
+            Inside of right SideBar you can ask a question like: `remote controller`, and ClaudeFable will search upopaded `pdf` files
           </p>
       </section>
 

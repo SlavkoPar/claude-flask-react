@@ -1,0 +1,54 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Two services: the Flask API and the React static site.
+# Service names and URLs below match the existing manual deployment
+# (molers.onrender.com / knowledge-0fyn.onrender.com). If you rename a
+# service or Render assigns a different subdomain, update the three URL
+# values marked "URL" below and the redirect URI in Google Cloud Console.
+
+services:
+  # ── Flask API ───────────────────────────────────────────────────────────
+  - type: web
+    name: molers
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # One worker: SQLite and the FAISS index files are local to the process.
+    # Long timeout: the embedding model load and Claude calls exceed the 30s default.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    autoDeploy: true
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: MODEL
+        value: claude-fable-5-2
+      - key: FRONTEND_URL # URL of the static site below
+        value: https://knowledge-0fyn.onrender.com
+      - key: VITE_SERVER_URL # URL of this service (Google OAuth redirect base)
+        value: https://molers.onrender.com
+      - key: SECRET_KEY
+        generateValue: true
+      # Secrets — entered in the Render dashboard, never committed.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+  # ── React static site ───────────────────────────────────────────────────
+  - type: web
+    name: knowledge
+    runtime: static
+    buildCommand: bash frontend/render-build.sh
+    staticPublishPath: frontend/dist
+    autoDeploy: true
+    envVars:
+      - key: VITE_SERVER_URL # URL of the API above, baked in at build time
+        value: https://molers.onrender.com
+    routes:
+      # React Router uses BrowserRouter, so deep links must fall back to index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html

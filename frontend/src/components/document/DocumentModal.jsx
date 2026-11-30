@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Modal, Form, Button, Alert, Spinner } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
-import { extractDisplayText, withLineBreaks } from '../../utils/textFormat'
+import { extractDisplayText, withLineBreaks, UPLOAD_ACCEPT, downloadLabel } from '../../utils/textFormat'
 
 async function fetchDocument(id) {
   const res = await fetch(`${SERVER_URL}/api/documents/${id}`, { credentials: 'include' })
@@ -39,7 +39,7 @@ async function extractPdf(file) {
     body: formData,
   })
   const data = await res.json()
-  if (!res.ok) throw new Error(data.error || 'Failed to read PDF')
+  if (!res.ok) throw new Error(data.error || 'Failed to read file')
   return data.content
 }
 
@@ -47,6 +47,7 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
   const [values, setValues] = useState({ description: '', content: '', link: '', group_id: '' })
   const [groupOptions, setGroupOptions] = useState([])
   const [hasPdf, setHasPdf] = useState(false)
+  const [storedFilename, setStoredFilename] = useState(null)
   const [pdfFile, setPdfFile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -77,6 +78,7 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
         initialValuesRef.current = next
         setValues(next)
         setHasPdf(full.has_pdf)
+        setStoredFilename(full.pdf_filename)
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
@@ -153,10 +155,10 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
               </Form.Group>
               {!readOnly && (
                 <Form.Group className="mb-3">
-                  <Form.Label>Upload PDF</Form.Label>
+                  <Form.Label>Upload PDF or text file</Form.Label>
                   <Form.Control
                     type="file"
-                    accept="application/pdf"
+                    accept={UPLOAD_ACCEPT}
                     className="form-input"
                     onChange={handleFileChange}
                     disabled={extracting}
@@ -168,7 +170,7 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
               {hasPdf && document?.id && (
                 <div className="mb-3">
                   <a href={`${SERVER_URL}/api/documents/${document.id}/pdf`} target="_blank" rel="noreferrer">
-                    Download original PDF
+                    {downloadLabel(storedFilename)}
                   </a>
                 </div>
               )}
