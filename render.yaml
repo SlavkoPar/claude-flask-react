@@ -1,15 +1,14 @@
 # Render Blueprint — https://render.com/docs/blueprint-spec
 #
 # Two services: the Flask API and the React static site.
-# Service names and URLs below match the existing manual deployment
-# (molers.onrender.com / knowledge-0fyn.onrender.com). If you rename a
-# service or Render assigns a different subdomain, update the three URL
-# values marked "URL" below and the redirect URI in Google Cloud Console.
+# If you rename a service or Render assigns a different subdomain, update
+# the three URL values marked "URL" below and the redirect URI in Google
+# Cloud Console (<API URL>/auth/google/callback).
 
 services:
   # ── Flask API ───────────────────────────────────────────────────────────
   - type: web
-    name: molers
+    name: claude-flask-react
     runtime: python
     plan: free
     rootDir: backend
@@ -24,9 +23,9 @@ services:
       - key: MODEL
         value: claude-fable-5-2
       - key: FRONTEND_URL # URL of the static site below
-        value: https://knowledge-0fyn.onrender.com
+        value: https://claude-flask-react-1.onrender.com
       - key: VITE_SERVER_URL # URL of this service (Google OAuth redirect base)
-        value: https://molers.onrender.com
+        value: https://claude-flask-react.onrender.com
       - key: SECRET_KEY
         generateValue: true
       # Secrets — entered in the Render dashboard, never committed.
@@ -39,14 +38,16 @@ services:
 
   # ── React static site ───────────────────────────────────────────────────
   - type: web
-    name: knowledge
+    name: claude-flask-react-1
     runtime: static
-    buildCommand: bash frontend/render-build.sh
-    staticPublishPath: frontend/dist
+    # Build command and publish path are relative to rootDir.
+    rootDir: frontend
+    buildCommand: yarn && yarn build
+    staticPublishPath: dist
     autoDeploy: true
     envVars:
       - key: VITE_SERVER_URL # URL of the API above, baked in at build time
-        value: https://molers.onrender.com
+        value: https://claude-flask-react.onrender.com
     routes:
       # React Router uses BrowserRouter, so deep links must fall back to index.html.
       - type: rewrite

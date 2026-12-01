@@ -20,12 +20,12 @@ export default defineConfig(({ command, mode }) => {
     server: {
       proxy: isProduction ? {
         '/api': {
-          target: 'https://molers.onrender.com', // Your Flask backend url
+          target: 'https://claude-flask-react.onrender.com', // Your Flask backend url
           changeOrigin: true,
           secure: false,
         },
         '/auth': {
-          target: 'https://molers.onrender.com', // Your Flask backend url
+          target: 'https://claude-flask-react.onrender.com', // Your Flask backend url
           changeOrigin: true,
           secure: true,
         }
@@ -36,7 +36,7 @@ export default defineConfig(({ command, mode }) => {
         },
 
       // Public base path for production assets
-      base: isProduction ? 'https://knowledge-0fyn.onrender.com/' : '/',
+      base: isProduction ? 'https://claude-flask-react-1.onrender.com/' : '/',
 
       resolve: {
         alias: {
