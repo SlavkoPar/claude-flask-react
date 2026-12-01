@@ -11,6 +11,7 @@ services:
     name: claude-flask-react-api
     runtime: python
     plan: free
+    region: frankfurt # cannot be changed after the service is created
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     # One worker: SQLite and the FAISS index files are local to the process.
