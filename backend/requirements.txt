@@ -1,3 +1,7 @@
+# CPU-only PyTorch: on Linux the default wheel pulls several GB of NVIDIA/CUDA
+# packages that a server without a GPU never uses and that make deploys very slow.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
 flask
 flask-cors
 pip-system-certs  # use OS certificate store (fixes SSL errors behind Avast/corporate TLS inspection on Windows)
