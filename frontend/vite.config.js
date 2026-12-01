@@ -20,12 +20,12 @@ export default defineConfig(({ command, mode }) => {
     server: {
       proxy: isProduction ? {
         '/api': {
-          target: 'https://claude-flask-react.onrender.com', // Your Flask backend url
+          target: 'https://claude-flask-react-api.onrender.com', // Your Flask backend url
           changeOrigin: true,
           secure: false,
         },
         '/auth': {
-          target: 'https://claude-flask-react.onrender.com', // Your Flask backend url
+          target: 'https://claude-flask-react-api.onrender.com', // Your Flask backend url
           changeOrigin: true,
           secure: true,
         }

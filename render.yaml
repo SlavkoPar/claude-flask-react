@@ -8,7 +8,7 @@
 services:
   # ── Flask API ───────────────────────────────────────────────────────────
   - type: web
-    name: claude-flask-react
+    name: claude-flask-react-api
     runtime: python
     plan: free
     rootDir: backend
@@ -25,7 +25,7 @@ services:
       - key: FRONTEND_URL # URL of the static site below
         value: https://claude-flask-react-1.onrender.com
       - key: VITE_SERVER_URL # URL of this service (Google OAuth redirect base)
-        value: https://claude-flask-react.onrender.com
+        value: https://claude-flask-react-api.onrender.com
       - key: SECRET_KEY
         generateValue: true
       # Secrets — entered in the Render dashboard, never committed.
@@ -47,7 +47,7 @@ services:
     autoDeploy: true
     envVars:
       - key: VITE_SERVER_URL # URL of the API above, baked in at build time
-        value: https://claude-flask-react.onrender.com
+        value: https://claude-flask-react-api.onrender.com
     routes:
       # React Router uses BrowserRouter, so deep links must fall back to index.html.
       - type: rewrite
