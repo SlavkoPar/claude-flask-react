@@ -5,7 +5,6 @@ import faiss
 import httpx
 import numpy as np
 from huggingface_hub import set_client_factory
-from sentence_transformers import SentenceTransformer
 
 # Same SSL relaxation app.py applies process-wide (via ssl._create_unverified_context)
 # for this environment's intercepted HTTPS, applied here too since huggingface_hub's
@@ -27,6 +26,10 @@ def _index_path(namespace):
 def _get_model():
     global _model
     if _model is None:
+        # Imported here, not at module level: it pulls in PyTorch, which costs
+        # several hundred MB and many seconds. Loading it on first use lets the
+        # server start (and serve login etc.) quickly on a small instance.
+        from sentence_transformers import SentenceTransformer
         _model = SentenceTransformer(EMBEDDING_MODEL_NAME)
     return _model
 
