@@ -61,7 +61,6 @@ from database.db import (
     delete_document,
     search_documents,
 )
-from pypdf import PdfReader
 from scripts.clean_db import main as clean_db_main
 from database import claude_client
 
@@ -103,7 +102,7 @@ CORS(app, resources={r"/api/*": {"origins": FRONTEND_URL}}, supports_credentials
 
 oauth = OAuth(app)
 logger.info("GOOGLE_CLIENT_ID=%s", os.environ.get("GOOGLE_CLIENT_ID"))
-logger.info("GOOGLE_CLIENT_SECRET=%s", os.environ.get("GOOGLE_CLIENT_SECRET"))
+logger.info("GOOGLE_CLIENT_SECRET set: %s", bool(os.environ.get("GOOGLE_CLIENT_SECRET")))
 google = oauth.register(
     name="google",
     client_id=os.environ.get("GOOGLE_CLIENT_ID"),
@@ -501,20 +500,6 @@ def _read_pdf_upload():
     return file.filename, file.read()
 
 
-def _extract_pages(filename, data):
-    """Text of an uploaded file as a list of pages (a text file is a single
-    page). Raises ValueError with a user-facing message if it can't be read."""
-    if claude_client.is_pdf(filename):
-        try:
-            return [page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages]
-        except Exception:
-            raise ValueError("Could not read PDF file")
-    try:
-        return [claude_client.decode_text(data)]
-    except ValueError:
-        raise ValueError("Could not read file as text")
-
-
 def _document_form_and_upload():
     """Reads the document form plus its optional file. Returns
     (values, error, filename, data). If the form's content is empty but a file
@@ -528,7 +513,7 @@ def _document_form_and_upload():
     extract_error = None
     if filename and not (form.get("content") or "").strip():
         try:
-            form["content"] = "\n\n".join(_extract_pages(filename, data))
+            form["content"] = "\n\n".join(claude_client.extract_pages(filename, data))
         except ValueError as e:
             extract_error = str(e)
     values, error = _parse_document_payload(form)
@@ -536,7 +521,7 @@ def _document_form_and_upload():
         if extract_error:
             error = extract_error
         elif filename:
-            error = "No text could be extracted from this file (a scanned PDF has no text to read)"
+            error = "No readable text was found in this file"
         else:
             error = "Content is required: upload a PDF or text file to fill it"
     return values, error, filename, data
@@ -614,7 +599,7 @@ def documents_extract_pdf():
     if not file or not claude_client.is_supported_file(file.filename):
         return jsonify({"error": UNSUPPORTED_FILE_ERROR}), 400
     try:
-        pages = _extract_pages(file.filename, file.read())
+        pages = claude_client.extract_pages(file.filename, file.read())
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     content = json.dumps({"filename": file.filename, "pages": pages}, ensure_ascii=False)

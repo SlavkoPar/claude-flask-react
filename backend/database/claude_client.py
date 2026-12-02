@@ -1,3 +1,5 @@
+import base64
+import io
 import logging
 import os
 from typing import Optional
@@ -6,6 +8,7 @@ import anthropic
 import httpx
 from anthropic import Anthropic
 from pydantic import BaseModel, Field
+from pypdf import PdfReader
 
 logger = logging.getLogger(__name__)
 
@@ -184,6 +187,67 @@ def upload_file(filename: str, data: bytes) -> str:
         betas=[FILES_API_BETA],
     )
     return uploaded.id
+
+
+PAGE_SEPARATOR = "=====PAGE====="
+
+
+def transcribe_pdf(data: bytes) -> list[str]:
+    """Reads the text of a PDF that has no text layer (a scan or photo) by
+    letting Claude look at the pages. Returns one string per page, in the
+    document's own language. Raises ExtractionError on any API failure."""
+    prompt = (
+        "Transcribe all text in this document exactly as written, in its "
+        "original language. Do not translate, summarize or add commentary. "
+        "Describe a figure or diagram in one short bracketed line only if it "
+        f"carries information. Put a line containing only {PAGE_SEPARATOR} "
+        "between pages. If the document contains no readable text at all, "
+        "reply with nothing."
+    )
+    try:
+        response = _get_client().messages.create(
+            model=_model_name(),
+            max_tokens=16000,
+            messages=[{"role": "user", "content": [
+                {"type": "document", "source": {
+                    "type": "base64",
+                    "media_type": "application/pdf",
+                    "data": base64.standard_b64encode(data).decode("ascii"),
+                }},
+                {"type": "text", "text": prompt},
+            ]}],
+        )
+    except Exception as e:
+        raise _wrap_anthropic_error(e) from e
+    text = "".join(block.text for block in response.content if block.type == "text")
+    logger.info(
+        "claude_client/transcribe_pdf bytes=%d -> %d chars stop_reason=%s input_tokens=%s output_tokens=%s",
+        len(data), len(text), response.stop_reason, response.usage.input_tokens, response.usage.output_tokens,
+    )
+    return [page.strip() for page in text.split(PAGE_SEPARATOR) if page.strip()]
+
+
+def extract_pages(filename: str, data: bytes) -> list[str]:
+    """Text of a document file as a list of pages (a text file is a single
+    page). Used for uploads and for the clean_db import. Raises ValueError
+    with a user-facing message if the file can't be read."""
+    if is_pdf(filename):
+        try:
+            pages = [page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages]
+        except Exception:
+            raise ValueError("Could not read PDF file")
+        if any(page.strip() for page in pages):
+            return pages
+        # No text layer (a scanned or photographed document): let Claude read the pages.
+        try:
+            return transcribe_pdf(data)
+        except ExtractionError as e:
+            logger.warning("extract_pages: Claude transcription failed for %r: %s", filename, e)
+            raise ValueError(f"This PDF has no text layer and Claude could not read it: {e}")
+    try:
+        return [decode_text(data)]
+    except ValueError:
+        raise ValueError("Could not read file as text")
 
 
 def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None) -> str:

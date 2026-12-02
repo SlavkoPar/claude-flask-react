@@ -1,13 +1,12 @@
 """One-off script: wipe transactional tables, re-seed groups, rebuild the
-FAISS indexes, and re-import every PDF in database/import/ as a document."""
+FAISS indexes, and re-import every PDF and text file in database/import/ as a
+document."""
 import json
 import logging
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from pypdf import PdfReader
 
 from database.db import get_db, init_db, seed_groups, create_document, get_or_create_uncategorized_group, IMPORT_DIR
 from database import claude_client
@@ -20,6 +19,9 @@ FAISS_FILES = [
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "database", f"faiss_{ns}.index")
     for ns in ("questions", "answers", "documents")
 ]
+
+# JSON files in database/import/ that hold seed rows, not documents to import.
+SEED_FILES = {"groups.json", "questions.json", "answers.json", "question_answers.json"}
 
 # Words shorter than this are too generic to safely match a filename against a
 # group name (e.g. "TV") and are skipped to avoid false-positive categorization.
@@ -75,13 +77,20 @@ def main():
         groups = json.load(f)
 
     created_documents = []
-    pdf_filenames = sorted(f for f in os.listdir(IMPORT_DIR) if f.lower().endswith(".pdf"))
-    for filename in pdf_filenames:
-        pdf_path = os.path.join(IMPORT_DIR, filename)
-        with open(pdf_path, "rb") as f:
+    skipped_files = []
+    filenames = sorted(
+        f for f in os.listdir(IMPORT_DIR)
+        if claude_client.is_supported_file(f) and f.lower() not in SEED_FILES
+    )
+    for filename in filenames:
+        with open(os.path.join(IMPORT_DIR, filename), "rb") as f:
             pdf_data = f.read()
-        reader = PdfReader(pdf_path)
-        pages = [page.extract_text() or "" for page in reader.pages]
+        try:
+            pages = claude_client.extract_pages(filename, pdf_data)
+        except ValueError as e:
+            logger.warning("clean_db: skipping %r: %s", filename, e)
+            skipped_files.append({"filename": filename, "reason": str(e)})
+            continue
         content = json.dumps({"filename": filename, "pages": pages}, ensure_ascii=False)
 
         group_id = _find_group_id(groups, filename)
@@ -122,6 +131,7 @@ def main():
         "after": after,
         "deleted_faiss_files": deleted_faiss_files,
         "created_documents": created_documents,
+        "skipped_files": skipped_files,
     }
 
 
@@ -129,6 +139,8 @@ if __name__ == "__main__":
     result = main()
     for path in result["deleted_faiss_files"]:
         print(f"Deleted {path}")
+    for skipped in result["skipped_files"]:
+        print(f"Skipped {skipped['filename']!r}: {skipped['reason']}")
     for doc in result["created_documents"]:
         print(f"Created document id={doc['id']} ({doc['filename']!r}) in group '{doc['group_name']}' (id={doc['group_id']})")
     print(f"\n{'table':<20}{'before':>10}{'after':>10}")
