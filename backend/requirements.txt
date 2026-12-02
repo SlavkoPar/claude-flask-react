@@ -15,3 +15,9 @@ pypdf
 faiss-cpu
 sentence-transformers
 gunicorn
+# Imported directly by the backend; listed so they don't depend on another
+# package happening to pull them in.
+httpx
+urllib3
+numpy
+huggingface_hub
