@@ -11,6 +11,7 @@ from flask_cors import CORS
 from anthropic import Anthropic
 from dotenv import load_dotenv
 from authlib.integrations.flask_client import OAuth
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash
 from database.db import (
     get_db,
@@ -126,6 +127,20 @@ with app.app_context():
     # backfill_document_embeddings()
     # backfill_answer_embeddings()
     # backfill_question_embeddings()
+
+
+# ── Errors ────────────────────────────────────────────────────────────────────
+
+@app.errorhandler(Exception)
+def handle_error(e):
+    """API errors are always JSON. Flask's default error pages are HTML, which
+    the React app can't parse (`Unexpected token '<'`) and which hide the cause."""
+    if isinstance(e, HTTPException):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": e.description or e.name}), e.code
+        return e
+    logger.exception("unhandled error on %s %s", request.method, request.path)
+    return jsonify({"error": f"Server error: {type(e).__name__}: {e}"}), 500
 
 
 # ── Google OAuth ──────────────────────────────────────────────────────────────
@@ -794,9 +809,11 @@ def chat():
         else:
             pdf = get_document_pdf(document_id)
             if pdf:
-                file_id = claude_client.upload_file(pdf["pdf_filename"], pdf["pdf_data"])
-                set_document_claude_file_id(document_id, file_id)
-                file_ids.append(file_id)
+                # Best-effort: if the upload fails, answer without the file.
+                file_id = _upload_pdf_for_claude(pdf["pdf_filename"], pdf["pdf_data"])
+                if file_id:
+                    set_document_claude_file_id(document_id, file_id)
+                    file_ids.append(file_id)
 
     try:
         reply = claude_client.chat_reply(messages, file_ids)
