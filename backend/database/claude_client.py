@@ -164,6 +164,15 @@ def decode_text(data: bytes) -> str:
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
         return data.decode("utf-16")
     if b"\x00" in data:
+        # UTF-16 without a byte-order mark: for mostly-Latin text every other
+        # byte is zero. Anything else containing zero bytes is binary.
+        if len(data) % 2 == 0:
+            for encoding, zero_bytes in (("utf-16-le", data[1::2]), ("utf-16-be", data[0::2])):
+                if zero_bytes.count(0) > len(zero_bytes) * 0.6:
+                    try:
+                        return data.decode(encoding)
+                    except UnicodeDecodeError:
+                        break
         raise ValueError("file is not text")
     for encoding in ("utf-8-sig", "cp1250"):
         try:
@@ -224,30 +233,42 @@ def transcribe_pdf(data: bytes) -> list[str]:
         "claude_client/transcribe_pdf bytes=%d -> %d chars stop_reason=%s input_tokens=%s output_tokens=%s",
         len(data), len(text), response.stop_reason, response.usage.input_tokens, response.usage.output_tokens,
     )
+    if not text.strip() and response.stop_reason != "end_turn":
+        raise ExtractionError(f"Claude returned no text (stop reason: {response.stop_reason})")
     return [page.strip() for page in text.split(PAGE_SEPARATOR) if page.strip()]
 
 
 def extract_pages(filename: str, data: bytes) -> list[str]:
     """Text of a document file as a list of pages (a text file is a single
     page). Used for uploads and for the clean_db import. Raises ValueError
-    with a user-facing message if the file can't be read."""
+    with a user-facing message if the file can't be read or holds no text."""
+    if not data:
+        raise ValueError(f"The file {filename!r} arrived empty (0 bytes). Save and close it, then select it again")
     if is_pdf(filename):
         try:
             pages = [page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages]
-        except Exception:
-            raise ValueError("Could not read PDF file")
+        except Exception as e:
+            raise ValueError(f"Could not read PDF file ({type(e).__name__}: {e})")
         if any(page.strip() for page in pages):
             return pages
         # No text layer (a scanned or photographed document): let Claude read the pages.
         try:
-            return transcribe_pdf(data)
+            pages = transcribe_pdf(data)
         except ExtractionError as e:
             logger.warning("extract_pages: Claude transcription failed for %r: %s", filename, e)
             raise ValueError(f"This PDF has no text layer and Claude could not read it: {e}")
+        if not pages:
+            raise ValueError(
+                "This PDF has no text layer, and Claude found no readable text in it"
+            )
+        return pages
     try:
-        return [decode_text(data)]
+        text = decode_text(data)
     except ValueError:
         raise ValueError("Could not read file as text")
+    if not text.strip():
+        raise ValueError(f"The file {filename!r} contains only blank space ({len(data)} bytes)")
+    return [text]
 
 
 def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None) -> str:

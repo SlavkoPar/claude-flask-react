@@ -120,7 +120,7 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
   return (
     <Modal show onHide={onClose} dialogClassName="document-modal" centered>
       <Modal.Header closeButton>
-        <Modal.Title>{readOnly ? 'View document' : document ? 'Edit document' : 'Add document'}</Modal.Title>
+        <Modal.Title>{readOnly ? 'View document' : document ? 'Edit document' : 'Upload document'}</Modal.Title>
       </Modal.Header>
       <Form onSubmit={handleSubmit}>
         <Modal.Body className="document-modal-body">

@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from database.db import get_db, init_db, seed_groups, create_document, get_or_create_uncategorized_group, IMPORT_DIR
+from database.db import get_db, init_db, seed_groups, read_groups_file, create_document, get_or_create_uncategorized_group, IMPORT_DIR
 from database import claude_client
 
 logger = logging.getLogger(__name__)
@@ -50,6 +50,7 @@ def main():
     {"before": {...}, "after": {...}, "deleted_faiss_files": [...], "created_documents": [...]}
     so callers (CLI or an HTTP endpoint) can report what happened."""
     init_db()  # apply any pending column migrations (e.g. documents.group_id) before wiping
+    read_groups_file()  # raises ValueError on a broken groups.json, before anything is deleted
 
     conn = get_db()
     before = counts(conn)
@@ -73,8 +74,11 @@ def main():
             os.remove(path)
             deleted_faiss_files.append(path)
 
-    with open(os.path.join(IMPORT_DIR, "groups.json"), encoding="utf-8") as f:
-        groups = json.load(f)
+    # The seeded rows, not groups.json itself: the file may nest groups under
+    # "children" and leave ids for the database to assign.
+    conn = get_db()
+    groups = [dict(row) for row in conn.execute("SELECT id, name FROM groups ORDER BY id")]
+    conn.close()
 
     created_documents = []
     skipped_files = []

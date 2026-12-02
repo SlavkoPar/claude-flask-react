@@ -92,7 +92,7 @@ export default function DocumentForm() {
 
   return (
     <Container>
-      <h1>Add document</h1>
+      <h1>Upload document</h1>
       {error && <Alert variant="danger">{error}</Alert>}
       <Form className="document-form p-3" onSubmit={handleSubmit}>
         <Form.Group className="mb-3">

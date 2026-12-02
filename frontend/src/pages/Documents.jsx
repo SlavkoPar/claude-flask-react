@@ -29,7 +29,7 @@ export default function Documents() {
     <Container>
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h1>Documents</h1>
-        <Button as={Link} to="/documents/add" variant="primary">Add document</Button>
+        <Button as={Link} to="/documents/add" variant="primary">Upload document</Button>
       </div>
       <Row className="g-2 mb-3">
         <Col md={6}>

@@ -119,7 +119,11 @@ GOOGLE_REDIRECT_URI = f"{VITE_SERVER_URL}/auth/google/callback"
 with app.app_context():
     init_db()
     seed_db()
-    # seed_groups()
+    try:
+        seed_groups()  # loads database/import/groups.json; no-op once any group exists
+    except ValueError as e:
+        # A mistake in the seed file must not stop the server from starting.
+        logger.error("groups were NOT loaded: %s", e)
     # seed_questions()
     # seed_answers()
     # seed_question_answers()

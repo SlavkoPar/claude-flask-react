@@ -201,26 +201,96 @@ def seed_db():
     conn.close()
 
 
+def _check_groups_tree(nodes, enclosing_id, seen_ids, problems, path=""):
+    """Collects every problem in a groups.json tree into `problems`."""
+    for node in nodes:
+        name = (node.get("name") or "").strip()
+        label = f"{path}/{name or '?'}"
+        if not name:
+            problems.append(f"{label}: a group has no name")
+        group_id = node.get("id")
+        if group_id is not None:
+            if group_id in seen_ids:
+                problems.append(f"{label}: id {group_id} is already used by {seen_ids[group_id]}")
+            else:
+                seen_ids[group_id] = label
+        if path and node.get("parent_id") not in (None, enclosing_id):
+            problems.append(
+                f"{label}: parent_id {node['parent_id']} contradicts the group it is nested under"
+            )
+        _check_groups_tree(node.get("children") or [], group_id, seen_ids, problems, label)
+
+
+def _insert_group_tree(conn, node, parent_id):
+    """Inserts one groups.json node and, recursively, its "children"."""
+    columns, params = ["parent_id", "user_id", "name", "description"], [
+        parent_id, 1, node["name"].strip(), node.get("description"),
+    ]
+    for column in ("id", "created_at"):  # optional: SQLite fills them in when absent
+        if node.get(column) is not None:
+            columns.append(column)
+            params.append(node[column])
+    cursor = conn.execute(
+        f"INSERT INTO groups ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})", params
+    )
+    for child in node.get("children") or []:
+        _insert_group_tree(conn, child, cursor.lastrowid)
+
+
 def seed_groups():
+    """Loads database/import/groups.json once (no-op if any group exists).
+
+    The file is a list of groups. A group's child groups can be given either
+    nested in its "children" list (to any depth) or as separate entries whose
+    "parent_id" is the parent's "id"; both styles can be mixed. "id" and
+    "created_at" are optional. Raises ValueError listing every problem if the
+    file is inconsistent, without inserting anything."""
     conn = get_db()
-    row = conn.execute("SELECT id FROM groups LIMIT 1").fetchone()
-    if row:
-        conn.close()
-        return
+    try:
+        if conn.execute("SELECT id FROM groups LIMIT 1").fetchone():
+            return
+        groups = read_groups_file()
+
+        # Top-level entries may point at each other through parent_id in any
+        # order, so insert in passes: each pass adds those whose parent exists.
+        inserted_ids = set()
+        pending = list(groups)
+        try:
+            while pending:
+                ready = [g for g in pending if g.get("parent_id") is None or g["parent_id"] in inserted_ids]
+                if not ready:
+                    names = ", ".join(g["name"] for g in pending)
+                    raise ValueError(f"groups.json is inconsistent: parent_id values form a loop ({names})")
+                for g in ready:
+                    _insert_group_tree(conn, g, g.get("parent_id"))
+                inserted_ids = {row["id"] for row in conn.execute("SELECT id FROM groups")}
+                pending = [g for g in pending if g not in ready]
+        except sqlite3.IntegrityError as e:
+            # e.g. two groups with the same name under one parent
+            raise ValueError(f"groups.json is inconsistent: {e}") from e
+
+        conn.execute("""
+            UPDATE groups SET has_child_groups = 1
+            WHERE id IN (SELECT DISTINCT parent_id FROM groups WHERE parent_id IS NOT NULL)
+        """)
+        conn.commit()
+    finally:
+        conn.close()  # closing without commit discards a partly inserted tree
+
+
+def read_groups_file():
+    """Returns the parsed groups.json. Raises ValueError listing every problem
+    found (duplicate ids, a parent_id that matches no group, ...)."""
     with open(os.path.join(IMPORT_DIR, "groups.json"), encoding="utf-8") as f:
         groups = json.load(f)
+    seen_ids, problems = {}, []
+    _check_groups_tree(groups, None, seen_ids, problems)
     for g in groups:
-        conn.execute(
-            "INSERT INTO groups (id, parent_id, user_id, name, description, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (g["id"], g["parent_id"], 1, g["name"], g["description"], g["created_at"]),
-        )
-    conn.execute("""
-        UPDATE groups SET has_child_groups = 1
-        WHERE id IN (SELECT DISTINCT parent_id FROM groups WHERE parent_id IS NOT NULL)
-    """)
-    conn.commit()
-    conn.close()
+        if g.get("parent_id") is not None and g["parent_id"] not in seen_ids:
+            problems.append(f"/{g.get('name') or '?'}: parent_id {g['parent_id']} does not match any group id")
+    if problems:
+        raise ValueError("groups.json is inconsistent:\n  " + "\n  ".join(problems))
+    return groups
 
 
 def seed_questions():
