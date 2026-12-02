@@ -9,7 +9,11 @@ from huggingface_hub import set_client_factory
 # Same SSL relaxation app.py applies process-wide (via ssl._create_unverified_context)
 # for this environment's intercepted HTTPS, applied here too since huggingface_hub's
 # downloader uses its own httpx client rather than the stdlib ssl default context.
-set_client_factory(lambda: httpx.Client(follow_redirects=True, timeout=None, verify=False))
+# Only for local development: on Render (which sets RENDER=true) the network
+# is not intercepted, and replacing huggingface_hub's own client there breaks
+# its redirect handling ("307 Temporary Redirect" when downloading the model).
+if not os.environ.get("RENDER"):
+    set_client_factory(lambda: httpx.Client(follow_redirects=True, timeout=None, verify=False))
 
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 EMBEDDING_DIM = 384  # all-MiniLM-L6-v2 output size
