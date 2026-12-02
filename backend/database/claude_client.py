@@ -5,7 +5,6 @@ import os
 from typing import Optional
 
 import anthropic
-import httpx
 from anthropic import Anthropic
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
@@ -21,13 +20,15 @@ _client: Optional[Anthropic] = None
 def _get_client() -> Anthropic:
     global _client
     if _client is None:
-        # Same SSL relaxation app.py/vector_store.py apply for this environment's
-        # intercepted HTTPS — httpx (which this SDK uses) doesn't honor the
-        # stdlib ssl._create_default_https_context monkeypatch app.py sets.
-        _client = Anthropic(
-            api_key=os.environ.get("ANTHROPIC_API_KEY"),
-            http_client=httpx.Client(verify=False),
-        )
+        kwargs = {}
+        if not os.environ.get("RENDER"):
+            # Local development only: skip certificate checks, the same
+            # relaxation app.py/vector_store.py apply for this PC's intercepted
+            # HTTPS. DefaultHttpxClient is the SDK's own client class, so it is
+            # always the HTTP library the installed SDK expects (newer versions
+            # use httpx2 and reject a client built from the httpx package).
+            kwargs["http_client"] = anthropic.DefaultHttpxClient(verify=False)
+        _client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"), **kwargs)
     return _client
 
 

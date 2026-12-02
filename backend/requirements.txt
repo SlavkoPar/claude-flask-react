@@ -1,23 +1,34 @@
+# Versions are pinned to the ones used in local development, so Render installs
+# exactly what was tested instead of whatever is newest on the day of a deploy.
+# To upgrade: change a version here, test locally, then deploy.
+
 # CPU-only PyTorch: on Linux the default wheel pulls several GB of NVIDIA/CUDA
 # packages that a server without a GPU never uses and that make deploys very slow.
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch
-flask
-flask-cors
-pip-system-certs  # use OS certificate store (fixes SSL errors behind Avast/corporate TLS inspection on Windows)
-anthropic
-pydantic
-python-dotenv
-werkzeug
-authlib
-requests
-pypdf
-faiss-cpu
-sentence-transformers
-gunicorn
+torch==2.13.0
+
+flask==3.1.3
+flask-cors==6.0.5
+werkzeug==3.1.8
+authlib==1.7.2
+python-dotenv==1.2.2
+requests==2.34.2
+gunicorn==27.0.1  # production server, used on Render only (not installed on Windows)
+
+anthropic==0.116.0
+pydantic==2.13.4
+pypdf==6.14.2
+
+faiss-cpu==1.14.3
+sentence-transformers==5.6.0
+transformers==5.13.0
+tokenizers==0.22.2
+huggingface_hub==1.22.0
+numpy==2.5.1
+
 # Imported directly by the backend; listed so they don't depend on another
 # package happening to pull them in.
-httpx
-urllib3
-numpy
-huggingface_hub
+httpx==0.28.1
+urllib3==2.7.0
+
+pip-system-certs==5.3  # use OS certificate store (fixes SSL errors behind Avast/corporate TLS inspection on Windows)
