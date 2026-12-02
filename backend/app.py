@@ -501,6 +501,47 @@ def _read_pdf_upload():
     return file.filename, file.read()
 
 
+def _extract_pages(filename, data):
+    """Text of an uploaded file as a list of pages (a text file is a single
+    page). Raises ValueError with a user-facing message if it can't be read."""
+    if claude_client.is_pdf(filename):
+        try:
+            return [page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages]
+        except Exception:
+            raise ValueError("Could not read PDF file")
+    try:
+        return [claude_client.decode_text(data)]
+    except ValueError:
+        raise ValueError("Could not read file as text")
+
+
+def _document_form_and_upload():
+    """Reads the document form plus its optional file. Returns
+    (values, error, filename, data). If the form's content is empty but a file
+    is attached, the content is extracted from the file here, so saving does
+    not depend on the browser's earlier extract call having succeeded."""
+    filename, data = _read_pdf_upload()
+    form = request.form.to_dict()
+    if filename and not claude_client.is_supported_file(filename):
+        values, _ = _parse_document_payload(form)
+        return values, UNSUPPORTED_FILE_ERROR, filename, data
+    extract_error = None
+    if filename and not (form.get("content") or "").strip():
+        try:
+            form["content"] = "\n\n".join(_extract_pages(filename, data))
+        except ValueError as e:
+            extract_error = str(e)
+    values, error = _parse_document_payload(form)
+    if error == "Content is required":
+        if extract_error:
+            error = extract_error
+        elif filename:
+            error = "No text could be extracted from this file (a scanned PDF has no text to read)"
+        else:
+            error = "Content is required: upload a PDF or text file to fill it"
+    return values, error, filename, data
+
+
 def _upload_pdf_for_claude(pdf_filename, pdf_data):
     """Best-effort Anthropic Files API upload for a freshly-uploaded PDF —
     returns the file_id, or None if there's no PDF or the upload fails (an
@@ -519,12 +560,9 @@ def documents_create():
     user_id = _current_user_id()
     if not user_id:
         return jsonify({"error": "Not authenticated"}), 401
-    values, error = _parse_document_payload(request.form)
+    values, error, pdf_filename, pdf_data = _document_form_and_upload()
     if error:
         return jsonify({"error": error, "values": values}), 400
-    pdf_filename, pdf_data = _read_pdf_upload()
-    if pdf_filename and not claude_client.is_supported_file(pdf_filename):
-        return jsonify({"error": UNSUPPORTED_FILE_ERROR, "values": values}), 400
     claude_file_id = _upload_pdf_for_claude(pdf_filename, pdf_data)
     document_id = create_document(
         user_id, values["group_id"], values["description"], values["content"], values["link"],
@@ -543,12 +581,9 @@ def documents_update(document_id):
         return jsonify({"error": "Document not found"}), 404
     if document["user_id"] != user_id:
         return jsonify({"error": "Only the creator can modify this document"}), 403
-    values, error = _parse_document_payload(request.form)
+    values, error, pdf_filename, pdf_data = _document_form_and_upload()
     if error:
         return jsonify({"error": error, "values": values}), 400
-    pdf_filename, pdf_data = _read_pdf_upload()
-    if pdf_filename and not claude_client.is_supported_file(pdf_filename):
-        return jsonify({"error": UNSUPPORTED_FILE_ERROR, "values": values}), 400
     claude_file_id = _upload_pdf_for_claude(pdf_filename, pdf_data)
     update_document(
         document_id, values["group_id"], values["description"], values["content"], values["link"],
@@ -578,18 +613,10 @@ def documents_extract_pdf():
     file = request.files.get("file")
     if not file or not claude_client.is_supported_file(file.filename):
         return jsonify({"error": UNSUPPORTED_FILE_ERROR}), 400
-    if claude_client.is_pdf(file.filename):
-        try:
-            reader = PdfReader(file.stream)
-            pages = [page.extract_text() or "" for page in reader.pages]
-        except Exception:
-            return jsonify({"error": "Could not read PDF file"}), 400
-    else:
-        # Text files have no pages — the whole file is a single "page".
-        try:
-            pages = [claude_client.decode_text(file.read())]
-        except ValueError:
-            return jsonify({"error": "Could not read file as text"}), 400
+    try:
+        pages = _extract_pages(file.filename, file.read())
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
     content = json.dumps({"filename": file.filename, "pages": pages}, ensure_ascii=False)
     return jsonify({"content": content})
 
