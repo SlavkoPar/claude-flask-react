@@ -5,8 +5,6 @@ export default {
   'Get started': 'Primeros pasos',
   'home.1':
     'Usé `Claude` para el desarrollo del FrontEnd y del BackEnd, y en el BackEnd también `claude-fable-5.2 y la Anthropic Files API` para encontrar `preguntas y respuestas`.',
-  'home.2':
-    'Intenté ser `menos específico` con `Claude`, para obligarlo a hacerme tantas preguntas como fuera posible, pero no lo conseguí del todo.',
   'home.3': 'La aplicación permite a una empresa crear su base de conocimiento subiendo archivos `pdf`.',
   'home.4':
     '`El mantenimiento de preguntas y respuestas` permite mantener las preguntas que los clientes ya hicieron y sus respuestas.',

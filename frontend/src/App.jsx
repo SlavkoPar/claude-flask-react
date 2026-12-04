@@ -43,7 +43,6 @@ function Home() {
             <use href="/icons.svg#documentation-icon"></use>
           </svg> */}
           <p>{t('home.1')}</p>
-          <p>{t('home.2')}</p>
           <p>{t('home.3')}</p>
           <p>{t('home.4')}</p>
           <p>{t('home.5')}</p>
