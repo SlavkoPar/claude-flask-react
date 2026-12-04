@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from database.db import get_db, init_db, seed_groups, read_groups_file, create_document, get_or_create_uncategorized_group, IMPORT_DIR
+from database.db import get_db, init_db, seed_groups, read_groups_file, find_group_id_by_filename, create_document, get_or_create_uncategorized_group, IMPORT_DIR
 from database import claude_client
 
 logger = logging.getLogger(__name__)
@@ -22,28 +22,6 @@ FAISS_FILES = [
 
 # JSON files in database/import/ that hold seed rows, not documents to import.
 SEED_FILES = {"groups.json", "questions.json", "answers.json", "question_answers.json"}
-
-# Words shorter than this are too generic to safely match a filename against a
-# group name (e.g. "TV") and are skipped to avoid false-positive categorization.
-MIN_MATCH_WORD_LEN = 3
-
-
-def counts(conn):
-    return {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLES}
-
-
-def _find_group_id(groups, filename):
-    """Best-effort: file a PDF under the group whose name shares a keyword
-    with its filename (e.g. "Remote Controller.pdf" matches a group renamed
-    to "Rem ctrls"). Returns None if nothing matches, so the caller can fall
-    back to "Uncategorized"."""
-    stem_words = [w for w in os.path.splitext(filename)[0].lower().split() if len(w) >= MIN_MATCH_WORD_LEN]
-    for g in groups:
-        name_words = [w for w in g["name"].lower().split() if len(w) >= MIN_MATCH_WORD_LEN]
-        if any(nw in sw or sw in nw for nw in name_words for sw in stem_words):
-            return g["id"]
-    return None
-
 
 def main():
     """Wipes and reseeds the database. Returns
@@ -97,7 +75,7 @@ def main():
             continue
         content = json.dumps({"filename": filename, "pages": pages}, ensure_ascii=False)
 
-        group_id = _find_group_id(groups, filename)
+        group_id = find_group_id_by_filename(groups, filename)
         if group_id is not None:
             group_name = next(g["name"] for g in groups if g["id"] == group_id)
         else:

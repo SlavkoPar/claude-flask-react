@@ -41,7 +41,7 @@ async function extractPdf(file) {
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Failed to read file')
-  return data.content // the suggested group is ignored here: an existing document keeps its group
+  return data.content
 }
 
 export default function DocumentModal({ document, readOnly = false, onSaved, onClose }) {

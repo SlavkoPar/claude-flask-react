@@ -74,6 +74,15 @@ def remove_embedding(namespace, item_id):
         _save_index(namespace)
 
 
+def missing_ids(namespace, ids):
+    """The subset of `ids` that has no vector in the namespace's index yet.
+    Only reads the index, so it does not load the embedding model."""
+    with _lock:
+        index = _get_index(namespace)
+        present = set(faiss.vector_to_array(index.id_map).tolist()) if index.ntotal else set()
+    return [item_id for item_id in ids if item_id not in present]
+
+
 def backfill_if_needed(namespace, rows):
     """Populate the index from existing `(id, text)` rows the first time it's
     used (mirrors the seed_* once-only pattern in db.py) — skipped once the

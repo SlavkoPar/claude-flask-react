@@ -755,6 +755,100 @@ def _document_embedding_text(description, content):
     return f"{description}\n\n{content}"
 
 
+# Words shorter than this are too generic to safely match a filename against a
+# group name (e.g. "TV") and are skipped to avoid false-positive categorization.
+MIN_MATCH_WORD_LEN = 3
+
+
+def find_group_id_by_filename(groups, filename):
+    """Best-effort: file a document under the group whose name shares a
+    keyword with its filename (e.g. "Remote Controller.pdf" matches a group
+    renamed to "Rem ctrls"). groups: [{"id", "name"}, ...]. Returns None if
+    nothing matches, so the caller can fall back to "Uncategorized"."""
+    stem_words = [w for w in os.path.splitext(filename)[0].lower().split() if len(w) >= MIN_MATCH_WORD_LEN]
+    for g in groups:
+        name_words = [w for w in g["name"].lower().split() if len(w) >= MIN_MATCH_WORD_LEN]
+        if any(nw in sw or sw in nw for nw in name_words for sw in stem_words):
+            return g["id"]
+    return None
+
+
+# Files in database/import/ loaded as documents the first time the app starts
+# with an empty documents table.
+SEED_DOCUMENT_FILES = ["Apples.txt", "Apples spray.txt", "Jabuke.txt", "Jabuke Prskanje.txt"]
+
+
+def seed_documents(filenames=SEED_DOCUMENT_FILES):
+    """Loads the given files from database/import/ as documents of the demo
+    user, once (no-op if any document exists). Each goes into the group whose
+    name matches its file name, else "Uncategorized". A missing or unreadable
+    file is logged and skipped.
+
+    Deliberately cheap, since it runs at startup: no Claude calls, and no
+    embeddings either - those are added on the first search (see
+    _ensure_document_embeddings), so starting the server does not load the
+    embedding model. Returns the ids of the documents created."""
+    conn = get_db()
+    has_documents = conn.execute("SELECT id FROM documents LIMIT 1").fetchone()
+    groups = [dict(row) for row in conn.execute("SELECT id, name FROM groups ORDER BY id")]
+    conn.close()
+    if has_documents:
+        return []
+
+    rows = []
+    for filename in filenames:
+        try:
+            with open(os.path.join(IMPORT_DIR, filename), "rb") as f:
+                data = f.read()
+            pages = claude_client.extract_pages(filename, data)
+        except (OSError, ValueError) as e:
+            logger.warning("seed_documents: skipping %r: %s", filename, e)
+            continue
+        group_id = find_group_id_by_filename(groups, filename) or get_or_create_uncategorized_group(1)
+        description = os.path.splitext(filename)[0].replace("_", " ").strip()
+        content = json.dumps({"filename": filename, "pages": pages}, ensure_ascii=False)
+        rows.append((1, group_id, description, content, None, filename, data, None))
+
+    conn = get_db()
+    try:
+        document_ids = [
+            conn.execute(
+                "INSERT INTO documents (user_id, group_id, description, content, link, pdf_filename, pdf_data, "
+                "claude_file_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                row,
+            ).lastrowid
+            for row in rows
+        ]
+        conn.commit()
+    finally:
+        conn.close()
+    logger.info("seed_documents: created %d document(s): %s", len(document_ids), [r[5] for r in rows])
+    return document_ids
+
+
+_document_embeddings_checked = False
+
+
+def _ensure_document_embeddings():
+    """Once per process, before the first document search: embeds every
+    document that has no vector in the index yet (the ones seed_documents
+    inserted). Documents created through the app are embedded as they are
+    saved, so normally there is nothing to do and the model is not loaded."""
+    global _document_embeddings_checked
+    if _document_embeddings_checked:
+        return
+    conn = get_db()
+    rows = conn.execute("SELECT id, description, content FROM documents").fetchall()
+    conn.close()
+    missing = set(vector_store.missing_ids("documents", [r["id"] for r in rows]))
+    for r in rows:
+        if r["id"] in missing:
+            vector_store.add_embedding("documents", r["id"], _document_embedding_text(r["description"], r["content"]))
+    if missing:
+        logger.info("documents: embedded %d document(s) that had no vector yet", len(missing))
+    _document_embeddings_checked = True
+
+
 def backfill_document_embeddings():
     conn = get_db()
     rows = conn.execute("SELECT id, description, content FROM documents").fetchall()
@@ -772,6 +866,7 @@ def _document_snippet(content, length=300):
 def search_documents(query, k=5):
     """Semantic search over document embeddings. Returns documents ranked by
     FAISS L2 distance (ascending, so most relevant first)."""
+    _ensure_document_embeddings()
     matches = vector_store.search("documents", query, k=k, max_distance=DOCUMENT_MATCH_MAX_DISTANCE)
     if not matches:
         return []
@@ -811,6 +906,7 @@ def _documents_matching_filter(filter_text, k=5):
     """Same FAISS document search as search_documents, but returns full rows
     (content + created_at) needed to extract filter-matched answers, ordered
     by created_at ascending per the vector-search spec's assignment rule."""
+    _ensure_document_embeddings()
     matches = vector_store.search("documents", filter_text, k=k)
     if not matches:
         return []
