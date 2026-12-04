@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import en from '../i18n/en'
+import es from '../i18n/es'
 import sr from '../i18n/sr'
 
 export const LANGUAGES = [
   { code: 'sr', label: 'Srpski' },
   { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' },
 ]
-const DICTIONARIES = { en, sr }
+const DICTIONARIES = { en, es, sr }
 const DEFAULT_LANGUAGE = 'sr'
 const STORAGE_KEY = 'knowledge.lang'
 

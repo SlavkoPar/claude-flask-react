@@ -1,0 +1,177 @@
+// Spanish. Keys are the English texts used in the components and the error
+// messages returned by the backend; a missing key is shown in English.
+export default {
+  // ── Home ──
+  'Get started': 'Primeros pasos',
+  'home.1':
+    'Usé `Claude` para el desarrollo del FrontEnd y del BackEnd, y en el BackEnd también `claude-fable-5.2 y la Anthropic Files API` para encontrar `preguntas y respuestas`.',
+  'home.2':
+    'Intenté ser `menos específico` con `Claude`, para obligarlo a hacerme tantas preguntas como fuera posible, pero no lo conseguí del todo.',
+  'home.3': 'La aplicación permite a una empresa crear su base de conocimiento subiendo archivos `pdf`.',
+  'home.4':
+    '`El mantenimiento de preguntas y respuestas` permite mantener las preguntas que los clientes ya hicieron y sus respuestas.',
+  'home.5':
+    'En el panel lateral derecho puede hacer una pregunta, por ejemplo: `mando a distancia`, y ClaudeFable buscará en los archivos `pdf` subidos.',
+
+  // ── Navigation, sign in ──
+  Groups: 'Grupos',
+  Questions: 'Preguntas',
+  Answers: 'Respuestas',
+  Documents: 'Documentos',
+  Language: 'Idioma',
+  'Light theme': 'Tema claro',
+  'Dark theme': 'Tema oscuro',
+  'Sign in': 'Iniciar sesión',
+  'Sign out': 'Cerrar sesión',
+  'Sign in with Google': 'Iniciar sesión con Google',
+  'Sign in as Demo user': 'Entrar como usuario de demostración',
+  'You need to sign in to continue.': 'Debe iniciar sesión para continuar.',
+
+  // ── Common ──
+  Save: 'Guardar',
+  Cancel: 'Cancelar',
+  Close: 'Cerrar',
+  'Loading…': 'Cargando…',
+  Name: 'Nombre',
+  Description: 'Descripción',
+  Link: 'Enlace',
+  Text: 'Texto',
+  Content: 'Contenido',
+  Group: 'Grupo',
+  Collapse: 'Contraer',
+  Expand: 'Expandir',
+  'Filter by name': 'Filtrar por nombre',
+  'Filter by description': 'Filtrar por descripción',
+
+  // ── Groups ──
+  'Add group': 'Añadir grupo',
+  'Edit group': 'Editar grupo',
+  'add group': 'añadir grupo',
+  'add question': 'añadir pregunta',
+  'Parent group': 'Grupo superior',
+  'None (top-level)': 'Ninguno (nivel superior)',
+  'All groups': 'Todos los grupos',
+  'All parent groups': 'Todos los grupos superiores',
+  'Select a group…': 'Seleccione un grupo…',
+  'Delete group': 'Eliminar grupo',
+  'Delete group "{name}"?': '¿Eliminar el grupo «{name}»?',
+
+  // ── Questions ──
+  Question: 'Pregunta',
+  'Add Question': 'Añadir pregunta',
+  'Add question': 'Añadir pregunta',
+  'Edit question': 'Editar pregunta',
+  'Delete question': 'Eliminar pregunta',
+  'Delete this question?': '¿Eliminar esta pregunta?',
+  'No questions yet.': 'Aún no hay preguntas.',
+  'Save the question first to assign answers.': 'Guarde primero la pregunta para asignarle respuestas.',
+
+  // ── Answers ──
+  Answer: 'Respuesta',
+  'Add answer': 'Añadir respuesta',
+  'Edit answer': 'Editar respuesta',
+  'Delete answer': 'Eliminar respuesta',
+  'Delete this answer?': '¿Eliminar esta respuesta?',
+  'Remove answer': 'Quitar respuesta',
+  'No answers yet.': 'Aún no hay respuestas.',
+  'Short description': 'Descripción breve',
+  Assign: 'Asignar',
+  'Assign answer': 'Asignar respuesta',
+  'Assigned answers': 'Respuestas asignadas',
+  'No answers assigned yet.': 'Aún no hay respuestas asignadas.',
+  'No unassigned answers.': 'No hay respuestas sin asignar.',
+
+  // ── Documents ──
+  Document: 'Documento',
+  'Upload document': 'Subir documento',
+  'Edit document': 'Editar documento',
+  'View document': 'Ver documento',
+  'Delete document': 'Eliminar documento',
+  'Delete this document?': '¿Eliminar este documento?',
+  'No documents yet.': 'Aún no hay documentos.',
+  'Upload PDF or text file': 'Suba un PDF o un archivo de texto',
+  'Extracting text…': 'Extrayendo texto…',
+  Selected: 'Seleccionado',
+  'Download original PDF': 'Descargar el PDF original',
+  'Download original file': 'Descargar el archivo original',
+
+  // ── Sidebar ──
+  Search: 'Buscar',
+  'Filter questions': 'Filtrar preguntas',
+  Ask: 'Preguntar',
+  'Saving…': 'Guardando…',
+  'Saves the question as typed and looks for an answer.':
+    'Guarda la pregunta tal como se escribió y busca una respuesta.',
+  'Answer for question:': 'Respuesta a la pregunta:',
+  'Select a question above.': 'Seleccione una pregunta arriba.',
+  'Asking Claude…': 'Preguntando a Claude…',
+  "Claude's answer": 'Respuesta de Claude',
+  'No matching answers found.': 'No se encontraron respuestas coincidentes.',
+  'Marked as fixed': 'Marcado como resuelto',
+  'Answer {n} of {total}': 'Respuesta {n} de {total}',
+  Fixed: 'Resuelto',
+  'Not Fixed': 'No resuelto',
+  'Related document': 'Documento relacionado',
+
+  // ── Errors raised in the browser ──
+  'Failed to assign answer': 'No se pudo asignar la respuesta',
+  'Failed to unassign answer': 'No se pudo quitar la respuesta',
+  'Failed to delete answer': 'No se pudo eliminar la respuesta',
+  'Failed to delete document': 'No se pudo eliminar el documento',
+  'Failed to delete group': 'No se pudo eliminar el grupo',
+  'Failed to delete question': 'No se pudo eliminar la pregunta',
+  'Failed to get a chat answer': 'No se pudo obtener una respuesta de Claude',
+  'Failed to load answers': 'No se pudieron cargar las respuestas',
+  'Failed to load assigned answers': 'No se pudieron cargar las respuestas asignadas',
+  'Failed to load unassigned answers': 'No se pudieron cargar las respuestas sin asignar',
+  'Failed to load candidate answers': 'No se pudieron cargar las respuestas candidatas',
+  'Failed to load document': 'No se pudo cargar el documento',
+  'Failed to load documents': 'No se pudieron cargar los documentos',
+  'Failed to load groups': 'No se pudieron cargar los grupos',
+  'Failed to load questions': 'No se pudieron cargar las preguntas',
+  'Failed to mark answer fixed': 'No se pudo marcar la respuesta como resuelta',
+  'Failed to mark answer not fixed': 'No se pudo marcar la respuesta como no resuelta',
+  'Failed to read file': 'No se pudo leer el archivo',
+  'Failed to save question': 'No se pudo guardar la pregunta',
+  'Failed to search documents': 'No se pudo buscar en los documentos',
+  'Failed to search questions': 'No se pudo buscar en las preguntas',
+
+  // ── Errors returned by the server ──
+  'Not authenticated': 'No ha iniciado sesión',
+  'Name is required': 'El nombre es obligatorio',
+  'Text is required': 'El texto es obligatorio',
+  'Description is required': 'La descripción es obligatoria',
+  'Short description is required': 'La descripción breve es obligatoria',
+  'Group is required': 'El grupo es obligatorio',
+  'Invalid group': 'Grupo no válido',
+  'Invalid parent group': 'Grupo superior no válido',
+  'Parent group does not exist': 'El grupo superior no existe',
+  'Group does not exist': 'El grupo no existe',
+  'Group not found': 'Grupo no encontrado',
+  'Question not found': 'Pregunta no encontrada',
+  'Answer not found': 'Respuesta no encontrada',
+  'Answer does not exist': 'La respuesta no existe',
+  'Document not found': 'Documento no encontrado',
+  'Type a question first': 'Escriba primero una pregunta',
+  'A group with this name already exists under the same parent':
+    'Ya existe un grupo con este nombre en el mismo grupo superior',
+  'A question with this text already exists': 'Ya existe una pregunta con este texto',
+  'An answer with this short description already exists': 'Ya existe una respuesta con esta descripción breve',
+  'Cannot delete a group that still has child groups or questions':
+    'No se puede eliminar un grupo que todavía tiene subgrupos o preguntas',
+  'Cannot delete an answer that is still assigned to questions':
+    'No se puede eliminar una respuesta que todavía está asignada a preguntas',
+  'Only the creator can modify this document': 'Solo el autor puede modificar este documento',
+  'Only the creator can delete this document': 'Solo el autor puede eliminar este documento',
+  'No file stored for this document': 'No hay ningún archivo guardado para este documento',
+  'Demo user not available': 'El usuario de demostración no está disponible',
+  'Filter text was not found verbatim in any matched document':
+    'El texto introducido no se encontró literalmente en ningún documento coincidente',
+  'Content is required: upload a PDF or text file to fill it':
+    'El contenido es obligatorio: suba un PDF o un archivo de texto para rellenarlo',
+  'No readable text was found in this file': 'No se encontró texto legible en este archivo',
+  'Could not read PDF file': 'No se pudo leer el archivo PDF',
+  'Could not read file as text': 'No se pudo leer el archivo como texto',
+  'This PDF has no text layer, and Claude found no readable text in it':
+    'Este PDF no tiene capa de texto y Claude tampoco encontró texto legible en él',
+}

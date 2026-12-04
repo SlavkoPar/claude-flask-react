@@ -43,6 +43,7 @@ DEFAULT_ANSWER_LANGUAGE = "Serbian, written in Latin script (latinica)"
 ANSWER_LANGUAGES = {
     "sr": "Serbian, written in Latin script (latinica)",
     "en": "English",
+    "es": "Spanish",
 }
 
 

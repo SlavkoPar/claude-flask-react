@@ -7,7 +7,7 @@ Currently, two official plugins are available:
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
 - [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## Language selection (English / Srpski)
+## Language selection (Srpski / English / Español)
 
 The header has a language dropdown. The choice is stored in the browser
 (`localStorage`, key `knowledge.lang`); the default is Srpski.
@@ -18,11 +18,12 @@ The header has a language dropdown. The choice is stored in the browser
   is the lookup key, so a text with no translation is shown in English.
   Placeholders are filled from the second argument:
   `t('Answer {n} of {total}', { n, total })`.
-- `src/i18n/sr.js` holds the Serbian (latinica) translations, including the
+- `src/i18n/sr.js` (Serbian, latinica) and `src/i18n/es.js` (Spanish) hold the
+  translations, including the
   error messages the backend returns. `src/i18n/en.js` holds only the texts
   that use a symbolic key (`home.1` … `home.5`).
 - Error messages are translated where they are displayed, with `t(error)`.
-- The sidebar sends the selected language (`lang: 'sr' | 'en'`) to
+- The sidebar sends the selected language (`lang: 'sr' | 'en' | 'es'`) to
   `/api/chat` and `/api/questions/from-filter`, and Claude answers in that
   language (`ANSWER_LANGUAGES` in `backend/database/claude_client.py`).
 
