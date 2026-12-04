@@ -775,7 +775,7 @@ def find_group_id_by_filename(groups, filename):
 
 # Files in database/import/ loaded as documents the first time the app starts
 # with an empty documents table.
-SEED_DOCUMENT_FILES = ["Apples.txt", "Apples spray.txt", "Jabuke.txt", "Jabuke Prskanje.txt"]
+SEED_DOCUMENT_FILES = ["Apples prune.txt", "Apples spray.txt", "Jabuke Orezivanje.txt", "Jabuke Prskanje.txt"]
 
 
 def seed_documents(filenames=SEED_DOCUMENT_FILES):
