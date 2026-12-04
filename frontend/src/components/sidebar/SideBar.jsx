@@ -31,6 +31,18 @@ async function createQuestionFromFilter(text) {
   return data
 }
 
+async function askQuestion(text) {
+  const res = await fetch(`${SERVER_URL}/api/questions/ask`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(data.error || 'Failed to save question')
+  return data
+}
+
 async function askChat(message, documentId) {
   const res = await fetch(`${SERVER_URL}/api/chat`, {
     method: 'POST',
@@ -74,6 +86,9 @@ export default function SideBar({ open, onClose }) {
   const [chatLoading, setChatLoading] = useState(false)
   const [resolved, setResolved] = useState(false)
   const filterRef = useRef('')
+  const typedRef = useRef('')
+  const [typed, setTyped] = useState('')
+  const [asking, setAsking] = useState(false)
 
   // Last resort when the structured Q&A search comes up empty: ask Claude
   // directly (grounded on the matched document's PDF via /api/chat when one
@@ -131,6 +146,24 @@ export default function SideBar({ open, onClose }) {
       .catch(e => setError(e.message))
   }
 
+  // Explicit "Ask": always saves the question as typed (the automatic path
+  // above only saves one when a document matches it), then shows its candidate
+  // answers, falling back to Claude grounded on the best-matching document.
+  const handleAsk = async () => {
+    const text = typedRef.current.trim()
+    if (!text || asking) return
+    setAsking(true)
+    setError(null)
+    try {
+      const saved = await askQuestion(text)
+      handleSelectQuestion({ id: saved.id, label: saved.text })
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setAsking(false)
+    }
+  }
+
   const current = candidates[index]
 
   const handleNotFixed = async () => {
@@ -161,14 +194,21 @@ export default function SideBar({ open, onClose }) {
         </div>
         {error && <div className="text-danger small mb-2">{error}</div>}
         <AsyncAutocomplete
-          className="form-input mb-3"
+          className="form-input mb-2"
           placeholder="Filter questions"
           fetchOptions={searchQuestions}
           onSelect={handleSelectQuestion}
           onInputChange={q => { filterRef.current = q }}
+          onType={text => { typedRef.current = text; setTyped(text) }}
           onResults={handleQuestionResults}
           requireSelection
         />
+        <div className="d-flex align-items-center gap-2 mb-3">
+          <Button variant="primary" size="sm" onClick={handleAsk} disabled={!typed.trim() || asking}>
+            {asking ? 'Saving…' : 'Ask'}
+          </Button>
+          <span className="text-muted small">Saves the question as typed and looks for an answer.</span>
+        </div>
 
         {question && (
           <div className="small mb-2">

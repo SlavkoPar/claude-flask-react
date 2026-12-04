@@ -8,6 +8,8 @@ import { debounce } from '../../utils/debounce'
  *
  * - fetchOptions(query) => Promise<Array<{ id, label }>>
  * - onSelect(option | null) fires when the user picks a suggestion
+ * - onType(text) fires on every keystroke (onInputChange only fires after the
+ *   debounce, together with the fetch)
  * - requireSelection: when true, typed text that doesn't match a fetched
  *   option cannot be committed (used where a real backend id is required,
  *   e.g. picking a question in the sidebar)
@@ -18,6 +20,7 @@ export default function AsyncAutocomplete({
   fetchOptions,
   onSelect,
   onInputChange,
+  onType,
   onResults,
   placeholder,
   requireSelection = false,
@@ -62,6 +65,8 @@ export default function AsyncAutocomplete({
       onSelect?.(option || (requireSelection ? null : { id: value, label: value }))
       if (clearAfterSelect) ts.clear(true)
     })
+
+    ts.on('type', text => onType?.(text))
 
     tomRef.current = ts
     return () => ts.destroy()

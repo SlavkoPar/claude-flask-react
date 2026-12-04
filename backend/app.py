@@ -34,6 +34,7 @@ from database.db import (
     get_question,
     create_question,
     create_question_from_filter,
+    find_question_by_text,
     backfill_question_embeddings,
     update_question,
     delete_question,
@@ -705,6 +706,28 @@ def questions_search():
     results = search_questions(q)
     logger.info("questions/search q=%r -> %d match(es)", q, len(results))
     return jsonify(results)
+
+
+@app.route("/api/questions/ask", methods=["POST"])
+def questions_ask():
+    """Saves a question exactly as the user typed it in the sidebar (under the
+    'Uncategorized' group) and returns it, or returns the existing question
+    with that same text. Unlike /from-filter this never depends on a document
+    matching, so an asked question is always recorded."""
+    user_id = _current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    data = request.get_json(force=True) or {}
+    text = " ".join((data.get("text") or "").split())
+    if not text:
+        return jsonify({"error": "Type a question first"}), 400
+    question = find_question_by_text(text)
+    created = question is None
+    if created:
+        group_id = get_or_create_uncategorized_group(user_id)
+        question = get_question(create_question(user_id, group_id, text, None))
+    logger.info("questions/ask text=%r -> question id=%s (%s)", text, question["id"], "new" if created else "existing")
+    return jsonify(question), 201 if created else 200
 
 
 @app.route("/api/questions/from-filter", methods=["POST"])
