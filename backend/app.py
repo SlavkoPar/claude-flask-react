@@ -26,6 +26,7 @@ from database.db import (
     get_groups,
     get_group_options,
     get_or_create_uncategorized_group,
+    UNCATEGORIZED_GROUP_NAME,
     get_group,
     create_group,
     update_group,
@@ -63,7 +64,7 @@ from database.db import (
     delete_document,
     search_documents,
 )
-from scripts.clean_db import main as clean_db_main
+from scripts.clean_db import main as clean_db_main, _find_group_id as find_group_id_by_filename
 from database import claude_client
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -611,6 +612,28 @@ def documents_delete(document_id):
     return jsonify({"ok": True})
 
 
+def _suggest_group_id(filename, text):
+    """Best-effort guess of the group an uploaded document belongs in, so the
+    form can preselect it: Claude judges by content, and if that call fails
+    the file name is matched against group names instead. Returns None when
+    nothing fits (the form then keeps its default)."""
+    options = [g for g in get_group_options() if g["name"] != UNCATEGORIZED_GROUP_NAME]
+    by_id = {g["id"]: g for g in options}
+
+    def path(group):
+        names = []
+        while group and len(names) < 20:  # the cap guards against a parent loop
+            names.append(group["name"])
+            group = by_id.get(group["parent_id"])
+        return " / ".join(reversed(names))
+
+    try:
+        return claude_client.suggest_group(filename, text, [{"id": g["id"], "path": path(g)} for g in options])
+    except claude_client.ExtractionError as e:
+        logger.warning("documents: group suggestion by Claude failed for %r, matching by file name: %s", filename, e)
+        return find_group_id_by_filename(options, filename)
+
+
 @app.route("/api/documents/extract-pdf", methods=["POST"])
 def documents_extract_pdf():
     if not _current_user_id():
@@ -623,7 +646,7 @@ def documents_extract_pdf():
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     content = json.dumps({"filename": file.filename, "pages": pages}, ensure_ascii=False)
-    return jsonify({"content": content})
+    return jsonify({"content": content, "group_id": _suggest_group_id(file.filename, "\n\n".join(pages))})
 
 
 @app.route("/api/documents/<int:document_id>/pdf")

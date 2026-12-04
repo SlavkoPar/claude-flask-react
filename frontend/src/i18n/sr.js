@@ -92,6 +92,8 @@ export default {
   'Upload PDF or text file': 'Otpremite PDF ili tekstualni fajl',
   'Extracting text…': 'Izdvajanje teksta…',
   Selected: 'Izabrano',
+  'Group recognized from the document. Change it if it is wrong.':
+    'Grupa je prepoznata na osnovu dokumenta. Promenite je ako nije tačna.',
   'Download original PDF': 'Preuzmi originalni PDF',
   'Download original file': 'Preuzmi originalni fajl',
 

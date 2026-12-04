@@ -209,6 +209,53 @@ def upload_file(filename: str, data: bytes) -> str:
     return uploaded.id
 
 
+class GroupSuggestion(BaseModel):
+    group_id: Optional[int] = Field(None, description="The id of the single "
+        "best-fitting group from the list, or null if none of them fits.")
+
+
+GROUP_SUGGESTION_CHARS = 4000  # how much of the document Claude sees; a cost guard
+
+
+def suggest_group(filename: str, text: str, groups: list[dict]) -> Optional[int]:
+    """Picks the group an uploaded document belongs in, judging by its file
+    name and the start of its text. groups: [{"id": int, "path": str}, ...],
+    where path is the full name, e.g. "VOĆE / JABUKE". Returns a group id from
+    that list, or None if Claude finds no fitting group. Raises
+    ExtractionError on any API failure."""
+    if not groups:
+        return None
+    group_lines = "\n".join(f"- id={g['id']}: {g['path']}" for g in groups)
+    prompt = (
+        "A document was uploaded to a knowledge base whose documents are "
+        "filed into groups. Choose the one group this document belongs in. "
+        "Prefer the most specific group that fits (a sub-group over its "
+        "parent). If no group is a reasonable fit, return null instead of "
+        "guessing.\n\n"
+        f"Groups:\n{group_lines}\n\n"
+        f"File name: {filename}\n\n"
+        f"Start of the document:\n{text[:GROUP_SUGGESTION_CHARS]}"
+    )
+    try:
+        response = _get_client().messages.parse(
+            model=_model_name(),
+            max_tokens=1024,
+            messages=[{"role": "user", "content": prompt}],
+            output_format=GroupSuggestion,
+        )
+    except Exception as e:
+        raise _wrap_anthropic_error(e) from e
+    if response.parsed_output is None:
+        raise ExtractionError(f"unusable response, stop_reason={response.stop_reason!r}")
+    group_id = response.parsed_output.group_id
+    logger.info(
+        "claude_client/suggest_group file=%r groups=%d -> %s input_tokens=%s output_tokens=%s",
+        filename, len(groups), group_id, response.usage.input_tokens, response.usage.output_tokens,
+    )
+    # Never trust an id that is not one of the choices offered.
+    return group_id if any(g["id"] == group_id for g in groups) else None
+
+
 PAGE_SEPARATOR = "=====PAGE====="
 
 

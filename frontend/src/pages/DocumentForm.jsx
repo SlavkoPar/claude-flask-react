@@ -15,7 +15,7 @@ async function extractPdf(file) {
   })
   const data = await res.json()
   if (!res.ok) throw new Error(data.error || 'Failed to read file')
-  return data.content
+  return data
 }
 
 export default function DocumentForm() {
@@ -26,6 +26,7 @@ export default function DocumentForm() {
   const [pdfFile, setPdfFile] = useState(null)
   const [error, setError] = useState(null)
   const [extracting, setExtracting] = useState(false)
+  const [groupRecognized, setGroupRecognized] = useState(false)
   const initialValuesRef = useRef(values)
   const isDirty = pdfFile || JSON.stringify(values) !== JSON.stringify(initialValuesRef.current)
 
@@ -50,12 +51,16 @@ export default function DocumentForm() {
     setExtracting(true)
     setError(null)
     try {
-      const content = await extractPdf(file)
+      const { content, group_id: suggestedGroupId } = await extractPdf(file)
       setValues(v => ({
         ...v,
         content: extractDisplayText(content),
         description: file.name.replace(/\.[^.]+$/, ''),
+        // The server's guess at the group, from the document's content. Left
+        // as it was when nothing fits; the user can still change it.
+        group_id: suggestedGroupId ?? v.group_id,
       }))
+      setGroupRecognized(suggestedGroupId != null)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -110,13 +115,19 @@ export default function DocumentForm() {
           <Form.Select
             className="form-input"
             value={values.group_id}
-            onChange={e => setValues(v => ({ ...v, group_id: e.target.value }))}
+            onChange={e => {
+              setValues(v => ({ ...v, group_id: e.target.value }))
+              setGroupRecognized(false)
+            }}
           >
             <option value="">{t('Select a group…')}</option>
             {groupOptions.map(o => (
               <option key={o.id} value={o.id}>{o.name}</option>
             ))}
           </Form.Select>
+          {groupRecognized && (
+            <div className="text-muted small mt-1">{t('Group recognized from the document. Change it if it is wrong.')}</div>
+          )}
         </Form.Group>
         <Form.Group className="mb-3">
           <Form.Label>{t('Upload PDF or text file')}</Form.Label>
