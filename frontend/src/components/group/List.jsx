@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Row from './Row'
 import { SERVER_URL } from '../../config'
+import { useLang } from '../../context/LanguageContext'
 
 async function fetchGroups({ parentId, name }) {
   const params = new URLSearchParams()
@@ -12,6 +13,7 @@ async function fetchGroups({ parentId, name }) {
 }
 
 export default function List({ parentId = null, name = '' }) {
+  const { t } = useLang()
   const [groups, setGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [version, setVersion] = useState(0)
@@ -27,7 +29,7 @@ export default function List({ parentId = null, name = '' }) {
 
   const refresh = () => setVersion(v => v + 1)
 
-  if (loading) return <div className="group-spinner">Loading…</div>
+  if (loading) return <div className="group-spinner">{t('Loading…')}</div>
   if (groups.length === 0) return null
 
   return (

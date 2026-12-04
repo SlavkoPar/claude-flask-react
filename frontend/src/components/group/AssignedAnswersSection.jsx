@@ -3,6 +3,7 @@ import { Button } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
 import AnswerPickerModal from './AnswerPickerModal'
 import aIcon from '../../assets/A.png'
+import { useLang } from '../../context/LanguageContext'
 
 async function fetchAssigned(questionId) {
   const res = await fetch(`${SERVER_URL}/api/questions/${questionId}/answers`, { credentials: 'include' })
@@ -19,6 +20,7 @@ async function unassign(questionId, answerId) {
 }
 
 export default function AssignedAnswersSection({ questionId }) {
+  const { t } = useLang()
   const [assigned, setAssigned] = useState([])
   const [error, setError] = useState(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -41,21 +43,21 @@ export default function AssignedAnswersSection({ questionId }) {
   return (
     <div className="assigned-answers-section">
       <div className="d-flex justify-content-between align-items-center mb-2">
-        <h6 className="mb-0">Assigned answers</h6>
+        <h6 className="mb-0">{t('Assigned answers')}</h6>
         <Button type="button" variant="outline-primary" size="sm" onClick={() => setPickerOpen(true)}>
-          Assign answer
+          {t('Assign answer')}
         </Button>
       </div>
-      {error && <div className="text-danger small mb-2">{error}</div>}
+      {error && <div className="text-danger small mb-2">{t(error)}</div>}
       {assigned.length === 0 ? (
-        <div className="text-muted small">No answers assigned yet.</div>
+        <div className="text-muted small">{t('No answers assigned yet.')}</div>
       ) : (
         <div className="assigned-answers-list">
           {assigned.map(a => (
             <div key={a.id} className="assigned-answer-row">
-              <img src={aIcon} alt="Answer" className="answer-row-a-icon" />
+              <img src={aIcon} alt={t('Answer')} className="answer-row-a-icon" />
               <span className="answer-row-title">{a.short_desc}</span>
-              <Button variant="outline-danger" size="sm" aria-label="Remove answer" onClick={() => handleUnassign(a.id)}>✕</Button>
+              <Button variant="outline-danger" size="sm" aria-label={t('Remove answer')} onClick={() => handleUnassign(a.id)}>✕</Button>
             </div>
           ))}
         </div>

@@ -10,8 +10,10 @@ import AnswerForm from './pages/AnswerForm'
 import Documents from './pages/Documents'
 import DocumentForm from './pages/DocumentForm'
 import SideBar from './components/sidebar/SideBar'
+import { useLang } from './context/LanguageContext'
 
 function Home() {
+  const { t } = useLang()
   const [count, setCount] = useState(0)
 
   return (
@@ -23,7 +25,7 @@ function Home() {
           <img src={viteLogo} className="vite" alt="Vite logo" />
         </div> */}
         <div>
-          <h1>Get started</h1>
+          <h1>{t('Get started')}</h1>
           {/* <Chat /> */}
         </div>
         {/* <button
@@ -40,21 +42,11 @@ function Home() {
           {/* <svg className="icon" role="presentation" aria-hidden="true">
             <use href="/icons.svg#documentation-icon"></use>
           </svg> */}
-          <p>
-            I used `Claude` for FrontEnd/BackEnd development, but also `claude-fable-5.2 & Anthropic Files API` on the Backend to find `Questions & Answers`.
-          </p>
-          <p>
-            I tried to be `less specific` about `Claude`, trying to force Claude to ask me as many questions as possible, but I didn't really succeed.
-          </p>
-          <p>
-            The app allows a company to create its Knowledge, uploading `pdf` files.
-          </p>
-          <p>
-            `Q&A maintenance` allows maintaining of questions and answers that customers already asked and answered.
-          </p>
-          <p>
-            Inside of right SideBar you can ask a question like: `remote controller`, and ClaudeFable will search upopaded `pdf` files
-          </p>
+          <p>{t('home.1')}</p>
+          <p>{t('home.2')}</p>
+          <p>{t('home.3')}</p>
+          <p>{t('home.4')}</p>
+          <p>{t('home.5')}</p>
       </section>
 
 

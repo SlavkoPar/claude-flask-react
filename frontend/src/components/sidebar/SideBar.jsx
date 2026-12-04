@@ -3,6 +3,7 @@ import { Button } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
 import AsyncAutocomplete from '../common/AsyncAutocomplete'
 import { withLineBreaks } from '../../utils/textFormat'
+import { useLang } from '../../context/LanguageContext'
 
 async function searchQuestions(q) {
   const params = new URLSearchParams({ q })
@@ -19,12 +20,12 @@ async function searchDocuments(q) {
   return res.json()
 }
 
-async function createQuestionFromFilter(text) {
+async function createQuestionFromFilter(text, lang) {
   const res = await fetch(`${SERVER_URL}/api/questions/from-filter`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, lang }),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || 'Failed to save question')
@@ -43,12 +44,12 @@ async function askQuestion(text) {
   return data
 }
 
-async function askChat(message, documentId) {
+async function askChat(message, documentId, lang) {
   const res = await fetch(`${SERVER_URL}/api/chat`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'user', content: message }], document_id: documentId }),
+    body: JSON.stringify({ messages: [{ role: 'user', content: message }], document_id: documentId, lang }),
   })
   if (!res.ok) throw new Error('Failed to get a chat answer')
   const data = await res.json()
@@ -78,6 +79,11 @@ async function markNotFixed(questionId, answerId) {
 }
 
 export default function SideBar({ open, onClose }) {
+  const { t, lang } = useLang()
+  // The autocomplete keeps the callbacks it was created with, so they read
+  // the current language through a ref instead of a (stale) closure.
+  const langRef = useRef(lang)
+  langRef.current = lang
   const [question, setQuestion] = useState(null)
   const [candidates, setCandidates] = useState([])
   const [index, setIndex] = useState(0)
@@ -96,7 +102,7 @@ export default function SideBar({ open, onClose }) {
   const tryChatFallback = (message, documentId) => {
     setChatReply(null)
     setChatLoading(true)
-    askChat(message, documentId)
+    askChat(message, documentId, langRef.current)
       .then(setChatReply)
       .catch(() => setChatReply(null))
       .finally(() => setChatLoading(false))
@@ -132,7 +138,7 @@ export default function SideBar({ open, onClose }) {
       .then(docs => {
         if (docs.length === 0) return
         const documentId = docs[0].id
-        return createQuestionFromFilter(filter).then(newQuestion => {
+        return createQuestionFromFilter(filter, langRef.current).then(newQuestion => {
           setQuestion({ id: newQuestion.id, label: newQuestion.text })
           setIndex(0)
           setChatReply(null)
@@ -189,13 +195,13 @@ export default function SideBar({ open, onClose }) {
       {open && <div className="sidebar-backdrop" onClick={onClose} />}
       <div className={`sidebar-panel ${open ? 'sidebar-panel-open' : ''}`}>
         <div className="d-flex justify-content-between align-items-center mb-3">
-          <h5 className="mb-0">Search</h5>
-          <Button variant="outline-secondary" size="sm" onClick={onClose}>Close</Button>
+          <h5 className="mb-0">{t('Search')}</h5>
+          <Button variant="outline-secondary" size="sm" onClick={onClose}>{t('Close')}</Button>
         </div>
-        {error && <div className="text-danger small mb-2">{error}</div>}
+        {error && <div className="text-danger small mb-2">{t(error)}</div>}
         <AsyncAutocomplete
           className="form-input mb-2"
-          placeholder="Filter questions"
+          placeholder={t('Filter questions')}
           fetchOptions={searchQuestions}
           onSelect={handleSelectQuestion}
           onInputChange={q => { filterRef.current = q }}
@@ -205,34 +211,34 @@ export default function SideBar({ open, onClose }) {
         />
         <div className="d-flex align-items-center gap-2 mb-3">
           <Button variant="primary" size="sm" onClick={handleAsk} disabled={!typed.trim() || asking}>
-            {asking ? 'Saving…' : 'Ask'}
+            {asking ? t('Saving…') : t('Ask')}
           </Button>
-          <span className="text-muted small">Saves the question as typed and looks for an answer.</span>
+          <span className="text-muted small">{t('Saves the question as typed and looks for an answer.')}</span>
         </div>
 
         {question && (
           <div className="small mb-2">
-            <strong>Answer for question:</strong> {question.label}
+            <strong>{t('Answer for question:')}</strong> {question.label}
           </div>
         )}
 
         {!question ? (
-          <div className="text-muted small">Select a question above.</div>
+          <div className="text-muted small">{t('Select a question above.')}</div>
         ) : candidates.length === 0 ? (
           chatLoading ? (
-            <div className="text-muted small">Asking Claude…</div>
+            <div className="text-muted small">{t('Asking Claude…')}</div>
           ) : chatReply ? (
             <div className="sidebar-answer-card">
-              <div className="text-muted small mb-1">Claude's answer</div>
+              <div className="text-muted small mb-1">{t("Claude's answer")}</div>
               <div className="small">{withLineBreaks(chatReply)}</div>
             </div>
           ) : (
-            <div className="text-muted small">No matching answers found.</div>
+            <div className="text-muted small">{t('No matching answers found.')}</div>
           )
         ) : (
           <div className="sidebar-answer-card">
             <div className="text-muted small mb-1">
-              {resolved ? 'Marked as fixed' : `Answer ${index + 1} of ${candidates.length}`}
+              {resolved ? t('Marked as fixed') : t('Answer {n} of {total}', { n: index + 1, total: candidates.length })}
             </div>
             <div className="answer-row-title mb-2">
               {current.description}
@@ -242,13 +248,13 @@ export default function SideBar({ open, onClose }) {
             </div>
             {!resolved && (
               <div className="d-flex gap-2">
-                <Button variant="success" size="sm" onClick={handleFixed}>Fixed</Button>
-                <Button variant="outline-danger" size="sm" onClick={handleNotFixed}>Not Fixed</Button>
+                <Button variant="success" size="sm" onClick={handleFixed}>{t('Fixed')}</Button>
+                <Button variant="outline-danger" size="sm" onClick={handleNotFixed}>{t('Not Fixed')}</Button>
               </div>
             )}
             {current.related_documents?.length > 0 && (
               <div className="sidebar-related-documents">
-                <div className="text-muted small mb-1">Related document</div>
+                <div className="text-muted small mb-1">{t('Related document')}</div>
                 {current.related_documents.map(doc => (
                   <div key={doc.id} className="sidebar-related-document small">
                     <div>

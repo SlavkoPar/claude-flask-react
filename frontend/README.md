@@ -7,6 +7,32 @@ Currently, two official plugins are available:
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
 - [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
+## Language selection (English / Srpski)
+
+The header has a language dropdown. The choice is stored in the browser
+(`localStorage`, key `knowledge.lang`); the default is Srpski.
+
+- `src/context/LanguageContext.jsx` provides `useLang()`, which returns
+  `{ lang, setLang, t }`, and the `LANGUAGES` list shown in the dropdown.
+- Components wrap every visible text in `t('English text')`. The English text
+  is the lookup key, so a text with no translation is shown in English.
+  Placeholders are filled from the second argument:
+  `t('Answer {n} of {total}', { n, total })`.
+- `src/i18n/sr.js` holds the Serbian (latinica) translations, including the
+  error messages the backend returns. `src/i18n/en.js` holds only the texts
+  that use a symbolic key (`home.1` … `home.5`).
+- Error messages are translated where they are displayed, with `t(error)`.
+- The sidebar sends the selected language (`lang: 'sr' | 'en'`) to
+  `/api/chat` and `/api/questions/from-filter`, and Claude answers in that
+  language (`ANSWER_LANGUAGES` in `backend/database/claude_client.py`).
+
+To add a language: create `src/i18n/<code>.js`, register it in `DICTIONARIES`
+and `LANGUAGES` in `LanguageContext.jsx`, and add it to `ANSWER_LANGUAGES` on
+the backend.
+
+Group names, questions, answers and document contents are user data and are
+not translated.
+
 ## React Compiler
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Modal, Form, Button, Alert } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
 import AssignedAnswersSection from './AssignedAnswersSection'
+import { useLang } from '../../context/LanguageContext'
 
 async function saveQuestion(groupId, question, values) {
   const isEdit = Boolean(question?.id)
@@ -20,6 +21,7 @@ async function saveQuestion(groupId, question, values) {
 }
 
 export default function QuestionModal({ groupId, question, onSaved, onClose }) {
+  const { t } = useLang()
   const [values, setValues] = useState({
     text: question?.text || '',
     description: question?.description || '',
@@ -48,13 +50,13 @@ export default function QuestionModal({ groupId, question, onSaved, onClose }) {
   return (
     <Modal show onHide={onClose} dialogClassName="question-modal" centered>
       <Modal.Header closeButton>
-        <Modal.Title>{question ? 'Edit question' : 'Add question'}</Modal.Title>
+        <Modal.Title>{question ? t('Edit question') : t('Add question')}</Modal.Title>
       </Modal.Header>
       <Form onSubmit={handleSubmit}>
         <Modal.Body className="question-modal-body">
-          {error && <Alert variant="danger">{error}</Alert>}
+          {error && <Alert variant="danger">{t(error)}</Alert>}
           <Form.Group className="mb-3">
-            <Form.Label>Text</Form.Label>
+            <Form.Label>{t('Text')}</Form.Label>
             <Form.Control
               value={values.text}
               onChange={e => setValues(v => ({ ...v, text: e.target.value }))}
@@ -62,7 +64,7 @@ export default function QuestionModal({ groupId, question, onSaved, onClose }) {
             />
           </Form.Group>
           <Form.Group className="mb-3">
-            <Form.Label>Description</Form.Label>
+            <Form.Label>{t('Description')}</Form.Label>
             <Form.Control
               as="textarea"
               rows={3}
@@ -73,7 +75,7 @@ export default function QuestionModal({ groupId, question, onSaved, onClose }) {
           {question?.id ? (
             <AssignedAnswersSection questionId={question.id} />
           ) : (
-            <div className="text-muted small">Save the question first to assign answers.</div>
+            <div className="text-muted small">{t('Save the question first to assign answers.')}</div>
           )}
         </Modal.Body>
         {isDirty && (
@@ -83,9 +85,9 @@ export default function QuestionModal({ groupId, question, onSaved, onClose }) {
               variant="outline-secondary"
               onClick={() => setValues(initialValuesRef.current)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>Save</Button>
+            <Button type="submit" variant="primary" disabled={saving}>{t('Save')}</Button>
           </Modal.Footer>
         )}
       </Form>

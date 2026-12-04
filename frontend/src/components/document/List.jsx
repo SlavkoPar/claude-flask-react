@@ -3,6 +3,7 @@ import GroupSection from './GroupSection'
 import DocumentModal from './DocumentModal'
 import { useAuth } from '../../context/AuthContext'
 import { SERVER_URL } from '../../config'
+import { useLang } from '../../context/LanguageContext'
 
 async function fetchDocuments(name, groupId) {
   const params = new URLSearchParams()
@@ -33,6 +34,7 @@ async function deleteDocument(id) {
 }
 
 export default function List({ name = '', groupId = null }) {
+  const { t } = useLang()
   const { user } = useAuth()
   const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -63,7 +65,7 @@ export default function List({ name = '', groupId = null }) {
   }
 
   const handleDelete = async id => {
-    if (!window.confirm('Delete this document?')) return
+    if (!window.confirm(t('Delete this document?'))) return
     try {
       await deleteDocument(id)
       load()
@@ -72,15 +74,15 @@ export default function List({ name = '', groupId = null }) {
     }
   }
 
-  if (loading) return <div className="document-spinner">Loading…</div>
+  if (loading) return <div className="document-spinner">{t('Loading…')}</div>
 
   const groups = groupByGroup(documents)
 
   return (
     <div className="documents">
-      {error && <div className="text-danger small mb-2">{error}</div>}
+      {error && <div className="text-danger small mb-2">{t(error)}</div>}
       {documents.length === 0 ? (
-        <div className="text-muted small">No documents yet.</div>
+        <div className="text-muted small">{t('No documents yet.')}</div>
       ) : (
         groups.map(group => (
           <GroupSection

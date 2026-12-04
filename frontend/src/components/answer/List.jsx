@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Row from './Row'
 import AnswerModal from './AnswerModal'
 import { SERVER_URL } from '../../config'
+import { useLang } from '../../context/LanguageContext'
 
 async function fetchAnswers(name) {
   const params = new URLSearchParams()
@@ -20,6 +21,7 @@ async function deleteAnswer(id) {
 }
 
 export default function List({ name = '' }) {
+  const { t } = useLang()
   const [answers, setAnswers] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -49,7 +51,7 @@ export default function List({ name = '' }) {
   }
 
   const handleDelete = async id => {
-    if (!window.confirm('Delete this answer?')) return
+    if (!window.confirm(t('Delete this answer?'))) return
     try {
       await deleteAnswer(id)
       load()
@@ -58,13 +60,13 @@ export default function List({ name = '' }) {
     }
   }
 
-  if (loading) return <div className="answer-spinner">Loading…</div>
+  if (loading) return <div className="answer-spinner">{t('Loading…')}</div>
 
   return (
     <div className="answers">
-      {error && <div className="text-danger small mb-2">{error}</div>}
+      {error && <div className="text-danger small mb-2">{t(error)}</div>}
       {answers.length === 0 ? (
-        <div className="text-muted small">No answers yet.</div>
+        <div className="text-muted small">{t('No answers yet.')}</div>
       ) : (
         answers.map(answer => (
           <Row key={answer.id} answer={answer} onEdit={openEdit} onDelete={handleDelete} />

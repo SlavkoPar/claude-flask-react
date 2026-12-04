@@ -3,8 +3,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Container, Form, Button, Alert } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
 import QuestionsSection from './QuestionsSection'
+import { useLang } from '../../context/LanguageContext'
 
 export default function Group() {
+  const { t } = useLang()
   const { id } = useParams()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -67,27 +69,27 @@ export default function Group() {
     navigate('/groups')
   }
 
-  if (loading) return <div className="group-spinner">Loading…</div>
+  if (loading) return <div className="group-spinner">{t('Loading…')}</div>
 
   return (
     <Container>
-      <h1>{isEdit ? 'Edit group' : 'Add group'}</h1>
-      {error && <Alert variant="danger">{error}</Alert>}
+      <h1>{isEdit ? t('Edit group') : t('Add group')}</h1>
+      {error && <Alert variant="danger">{t(error)}</Alert>}
       <Form className="group-form p-3" onSubmit={handleSubmit}>
         <Form.Group className="mb-3">
-          <Form.Label>Name</Form.Label>
+          <Form.Label>{t('Name')}</Form.Label>
           <Form.Control
             value={values.name}
             onChange={e => setValues(v => ({ ...v, name: e.target.value }))}
           />
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Parent group</Form.Label>
+          <Form.Label>{t('Parent group')}</Form.Label>
           <Form.Select
             value={values.parent_id ?? ''}
             onChange={e => setValues(v => ({ ...v, parent_id: e.target.value }))}
           >
-            <option value="">None (top-level)</option>
+            <option value="">{t('None (top-level)')}</option>
             {options
               .filter(o => !isEdit || o.id !== Number(id))
               .map(o => (
@@ -96,7 +98,7 @@ export default function Group() {
           </Form.Select>
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Description</Form.Label>
+          <Form.Label>{t('Description')}</Form.Label>
           <Form.Control
             as="textarea"
             rows={3}
@@ -111,13 +113,13 @@ export default function Group() {
         )}
         {isDirty && (
           <>
-            <Button type="submit" variant="primary">Save</Button>{' '}
+            <Button type="submit" variant="primary">{t('Save')}</Button>{' '}
             <Button
               type="button"
               variant="outline-secondary"
               onClick={() => setValues(initialValuesRef.current)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
           </>
         )}

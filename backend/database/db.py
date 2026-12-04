@@ -574,7 +574,7 @@ def find_question_by_text(text):
     return dict(row) if row else None
 
 
-def create_question_from_filter(user_id, text):
+def create_question_from_filter(user_id, text, lang=None):
     """Called once a sidebar filter matches no question but does match a
     document: for every document that vector-matches the filter (oldest
     first), asks Claude to judge relevance and extract a question/answer pair
@@ -600,6 +600,7 @@ def create_question_from_filter(user_id, text):
             }
             for d in documents
         ],
+        lang,
     )
     extractions_by_id = {e.document_id: e for e in extractions}
 

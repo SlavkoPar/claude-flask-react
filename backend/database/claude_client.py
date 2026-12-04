@@ -39,10 +39,18 @@ def _model_name() -> str:
 DEFAULT_ANSWER_LANGUAGE = "Serbian, written in Latin script (latinica)"
 
 
-def _language_instruction() -> str:
-    """System prompt fixing the language Claude writes in. Override the
-    default with the ANSWER_LANGUAGE env var (e.g. ANSWER_LANGUAGE=English)."""
-    language = os.environ.get("ANSWER_LANGUAGE", DEFAULT_ANSWER_LANGUAGE)
+# Languages the UI lets the user pick (frontend/src/context/LanguageContext.jsx).
+ANSWER_LANGUAGES = {
+    "sr": "Serbian, written in Latin script (latinica)",
+    "en": "English",
+}
+
+
+def _language_instruction(lang: Optional[str] = None) -> str:
+    """System prompt fixing the language Claude writes in: the language the
+    user selected in the UI (`lang`, a key of ANSWER_LANGUAGES), or, when none
+    was sent, the ANSWER_LANGUAGE env var, or Serbian."""
+    language = ANSWER_LANGUAGES.get(lang) or os.environ.get("ANSWER_LANGUAGE", DEFAULT_ANSWER_LANGUAGE)
     return (
         f"Write all of your output in {language}, even when the source "
         "documents or the user's text are in another language. Use a "
@@ -87,7 +95,9 @@ def _wrap_anthropic_error(e: Exception) -> ExtractionError:
     return ExtractionError(str(e))
 
 
-def extract_filter_matches(filter_text: str, documents: list[dict]) -> list[DocumentExtraction]:
+def extract_filter_matches(
+    filter_text: str, documents: list[dict], lang: Optional[str] = None
+) -> list[DocumentExtraction]:
     """documents: [{"id": int, "description": str|None, "text": str}, ...]
     (text = db._document_full_text output). Returns one DocumentExtraction
     per input document. Raises ExtractionError on any API/parsing failure."""
@@ -117,7 +127,7 @@ def extract_filter_matches(filter_text: str, documents: list[dict]) -> list[Docu
         response = _get_client().messages.parse(
             model=_model_name(),
             max_tokens=4096,
-            system=_language_instruction(),
+            system=_language_instruction(lang),
             messages=[{"role": "user", "content": prompt}],
             output_format=FilterExtractionResult,
         )
@@ -272,7 +282,7 @@ def extract_pages(filename: str, data: bytes) -> list[str]:
     return [text]
 
 
-def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None) -> str:
+def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None, lang: Optional[str] = None) -> str:
     """messages: [{"role": "user"|"assistant", "content": str}, ...] (the
     Chat.jsx contract). file_ids: Files-API ids (from upload_file) attached
     as native document context on the final (current) user turn only —
@@ -292,7 +302,7 @@ def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None) -> st
         response = _get_client().beta.messages.create(
             model=_model_name(),
             max_tokens=1024,
-            system=_language_instruction(),
+            system=_language_instruction(lang),
             messages=[*history, {"role": "user", "content": content}],
             betas=[FILES_API_BETA],
         )

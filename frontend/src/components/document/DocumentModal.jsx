@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Modal, Form, Button, Alert, Spinner } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
 import { extractDisplayText, withLineBreaks, UPLOAD_ACCEPT, downloadLabel } from '../../utils/textFormat'
+import { useLang } from '../../context/LanguageContext'
 
 async function fetchDocument(id) {
   const res = await fetch(`${SERVER_URL}/api/documents/${id}`, { credentials: 'include' })
@@ -44,6 +45,7 @@ async function extractPdf(file) {
 }
 
 export default function DocumentModal({ document, readOnly = false, onSaved, onClose }) {
+  const { t } = useLang()
   const [values, setValues] = useState({ description: '', content: '', link: '', group_id: '' })
   const [groupOptions, setGroupOptions] = useState([])
   const [hasPdf, setHasPdf] = useState(false)
@@ -120,17 +122,17 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
   return (
     <Modal show onHide={onClose} dialogClassName="document-modal" centered>
       <Modal.Header closeButton>
-        <Modal.Title>{readOnly ? 'View document' : document ? 'Edit document' : 'Upload document'}</Modal.Title>
+        <Modal.Title>{readOnly ? t('View document') : document ? t('Edit document') : t('Upload document')}</Modal.Title>
       </Modal.Header>
       <Form onSubmit={handleSubmit}>
         <Modal.Body className="document-modal-body">
-          {error && <Alert variant="danger">{error}</Alert>}
+          {error && <Alert variant="danger">{t(error)}</Alert>}
           {loading ? (
             <Spinner animation="border" size="sm" />
           ) : (
             <>
               <Form.Group className="mb-3">
-                <Form.Label>Description</Form.Label>
+                <Form.Label>{t('Description')}</Form.Label>
                 <Form.Control
                   className="form-input"
                   value={values.description}
@@ -140,14 +142,14 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
                 />
               </Form.Group>
               <Form.Group className="mb-3">
-                <Form.Label>Group</Form.Label>
+                <Form.Label>{t('Group')}</Form.Label>
                 <Form.Select
                   className="form-input"
                   value={values.group_id}
                   onChange={e => setValues(v => ({ ...v, group_id: e.target.value }))}
                   disabled={readOnly}
                 >
-                  <option value="">Select a group…</option>
+                  <option value="">{t('Select a group…')}</option>
                   {groupOptions.map(o => (
                     <option key={o.id} value={o.id}>{o.name}</option>
                   ))}
@@ -155,7 +157,7 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
               </Form.Group>
               {!readOnly && (
                 <Form.Group className="mb-3">
-                  <Form.Label>Upload PDF or text file</Form.Label>
+                  <Form.Label>{t('Upload PDF or text file')}</Form.Label>
                   <Form.Control
                     type="file"
                     accept={UPLOAD_ACCEPT}
@@ -163,25 +165,25 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
                     onChange={handleFileChange}
                     disabled={extracting}
                   />
-                  {extracting && <div className="text-muted small mt-1">Extracting text…</div>}
-                  {pdfFile && <div className="text-muted small mt-1">Selected: {pdfFile.name}</div>}
+                  {extracting && <div className="text-muted small mt-1">{t('Extracting text…')}</div>}
+                  {pdfFile && <div className="text-muted small mt-1">{t('Selected')}: {pdfFile.name}</div>}
                 </Form.Group>
               )}
               {hasPdf && document?.id && (
                 <div className="mb-3">
                   <a href={`${SERVER_URL}/api/documents/${document.id}/pdf`} target="_blank" rel="noreferrer">
-                    {downloadLabel(storedFilename)}
+                    {t(downloadLabel(storedFilename))}
                   </a>
                 </div>
               )}
               <Form.Group className="mb-3">
-                <Form.Label>Content</Form.Label>
+                <Form.Label>{t('Content')}</Form.Label>
                 <div className="form-input document-content-display">
                   {withLineBreaks(values.content)}
                 </div>
               </Form.Group>
               <Form.Group className="mb-3">
-                <Form.Label>Link</Form.Label>
+                <Form.Label>{t('Link')}</Form.Label>
                 <Form.Control
                   className="form-input"
                   value={values.link}
@@ -199,9 +201,9 @@ export default function DocumentModal({ document, readOnly = false, onSaved, onC
               variant="outline-secondary"
               onClick={() => setValues(initialValuesRef.current)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>Save</Button>
+            <Button type="submit" variant="primary" disabled={saving}>{t('Save')}</Button>
           </Modal.Footer>
         )}
       </Form>

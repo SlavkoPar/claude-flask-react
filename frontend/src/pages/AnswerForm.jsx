@@ -2,8 +2,10 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Container, Form, Button, Alert } from 'react-bootstrap'
 import { SERVER_URL } from '../config'
+import { useLang } from '../context/LanguageContext'
 
 export default function AnswerForm() {
+  const { t } = useLang()
   const navigate = useNavigate()
   const [values, setValues] = useState({ short_desc: '', description: '', link: '' })
   const [error, setError] = useState(null)
@@ -35,11 +37,11 @@ export default function AnswerForm() {
 
   return (
     <Container>
-      <h1>Add answer</h1>
-      {error && <Alert variant="danger">{error}</Alert>}
+      <h1>{t('Add answer')}</h1>
+      {error && <Alert variant="danger">{t(error)}</Alert>}
       <Form className="answer-form p-3" onSubmit={handleSubmit}>
         <Form.Group className="mb-3">
-          <Form.Label>Short description</Form.Label>
+          <Form.Label>{t('Short description')}</Form.Label>
           <Form.Control
             className="form-input"
             value={values.short_desc}
@@ -47,7 +49,7 @@ export default function AnswerForm() {
           />
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Description</Form.Label>
+          <Form.Label>{t('Description')}</Form.Label>
           <Form.Control
             as="textarea"
             rows={3}
@@ -57,7 +59,7 @@ export default function AnswerForm() {
           />
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Link</Form.Label>
+          <Form.Label>{t('Link')}</Form.Label>
           <Form.Control
             className="form-input"
             value={values.link}
@@ -66,13 +68,13 @@ export default function AnswerForm() {
         </Form.Group>
         {isDirty && (
           <>
-            <Button type="submit" variant="primary">Save</Button>{' '}
+            <Button type="submit" variant="primary">{t('Save')}</Button>{' '}
             <Button
               type="button"
               variant="outline-secondary"
               onClick={() => setValues(initialValuesRef.current)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
           </>
         )}

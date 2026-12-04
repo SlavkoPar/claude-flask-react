@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Modal, Form, Button, Alert } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
+import { useLang } from '../../context/LanguageContext'
 
 async function saveAnswer(answer, values) {
   const isEdit = Boolean(answer?.id)
@@ -19,6 +20,7 @@ async function saveAnswer(answer, values) {
 }
 
 export default function AnswerModal({ answer, onSaved, onClose }) {
+  const { t } = useLang()
   const [values, setValues] = useState({
     short_desc: answer?.short_desc || '',
     description: answer?.description || '',
@@ -48,13 +50,13 @@ export default function AnswerModal({ answer, onSaved, onClose }) {
   return (
     <Modal show onHide={onClose} dialogClassName="answer-modal" centered>
       <Modal.Header closeButton>
-        <Modal.Title>{answer ? 'Edit answer' : 'Add answer'}</Modal.Title>
+        <Modal.Title>{answer ? t('Edit answer') : t('Add answer')}</Modal.Title>
       </Modal.Header>
       <Form onSubmit={handleSubmit}>
         <Modal.Body className="answer-modal-body">
-          {error && <Alert variant="danger">{error}</Alert>}
+          {error && <Alert variant="danger">{t(error)}</Alert>}
           <Form.Group className="mb-3">
-            <Form.Label>Short description</Form.Label>
+            <Form.Label>{t('Short description')}</Form.Label>
             <Form.Control
               className="form-input"
               value={values.short_desc}
@@ -63,7 +65,7 @@ export default function AnswerModal({ answer, onSaved, onClose }) {
             />
           </Form.Group>
           <Form.Group className="mb-3">
-            <Form.Label>Description</Form.Label>
+            <Form.Label>{t('Description')}</Form.Label>
             <Form.Control
               as="textarea"
               rows={3}
@@ -73,7 +75,7 @@ export default function AnswerModal({ answer, onSaved, onClose }) {
             />
           </Form.Group>
           <Form.Group className="mb-3">
-            <Form.Label>Link</Form.Label>
+            <Form.Label>{t('Link')}</Form.Label>
             <Form.Control
               className="form-input"
               value={values.link}
@@ -88,9 +90,9 @@ export default function AnswerModal({ answer, onSaved, onClose }) {
               variant="outline-secondary"
               onClick={() => setValues(initialValuesRef.current)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>Save</Button>
+            <Button type="submit" variant="primary" disabled={saving}>{t('Save')}</Button>
           </Modal.Footer>
         )}
       </Form>

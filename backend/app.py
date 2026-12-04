@@ -743,7 +743,7 @@ def questions_create_from_filter():
     if not text:
         return jsonify({"error": "Text is required"}), 400
     try:
-        question = create_question_from_filter(user_id, text)
+        question = create_question_from_filter(user_id, text, data.get("lang"))
     except claude_client.InsufficientCreditsError as e:
         logger.warning("questions/from-filter: Anthropic account out of credits: %s", e)
         return jsonify({"error": str(e)}), 402
@@ -843,7 +843,7 @@ def chat():
                     file_ids.append(file_id)
 
     try:
-        reply = claude_client.chat_reply(messages, file_ids)
+        reply = claude_client.chat_reply(messages, file_ids, data.get("lang"))
         return jsonify({"reply": reply})
     except claude_client.InsufficientCreditsError as e:
         logger.warning("chat: Anthropic account out of credits: %s", e)

@@ -4,6 +4,7 @@ import { SERVER_URL } from '../../config'
 import QuestionModal from './QuestionModal'
 import qIcon from '../../assets/Q.png'
 import aIcon from '../../assets/A.png'
+import { useLang } from '../../context/LanguageContext'
 
 async function fetchQuestions(groupId) {
   const res = await fetch(`${SERVER_URL}/api/questions?group_id=${groupId}`, { credentials: 'include' })
@@ -20,6 +21,7 @@ async function deleteQuestion(id) {
 }
 
 export default function QuestionsSection({ groupId }) {
+  const { t } = useLang()
   const [questions, setQuestions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -49,7 +51,7 @@ export default function QuestionsSection({ groupId }) {
   }
 
   const handleDelete = async id => {
-    if (!window.confirm('Delete this question?')) return
+    if (!window.confirm(t('Delete this question?'))) return
     try {
       await deleteQuestion(id)
       load()
@@ -61,26 +63,26 @@ export default function QuestionsSection({ groupId }) {
   return (
     <div className="questions">
       <div className="d-flex justify-content-between align-items-center mb-2">
-        <h5 className="mb-0">Questions</h5>
-        <Button type="button" variant="primary" size="sm" onClick={() => openModal(null)}>Add Question</Button>
+        <h5 className="mb-0">{t('Questions')}</h5>
+        <Button type="button" variant="primary" size="sm" onClick={() => openModal(null)}>{t('Add Question')}</Button>
       </div>
-      {error && <div className="text-danger small mb-2">{error}</div>}
+      {error && <div className="text-danger small mb-2">{t(error)}</div>}
       {loading ? (
-        <div className="question-spinner">Loading…</div>
+        <div className="question-spinner">{t('Loading…')}</div>
       ) : questions.length === 0 ? (
-        <div className="text-muted small">No questions yet.</div>
+        <div className="text-muted small">{t('No questions yet.')}</div>
       ) : (
         questions.map(q => (
           <div key={q.id} className="question-row">
-            <img src={qIcon} alt="Question" className="question-row-q-icon" />
+            <img src={qIcon} alt={t('Question')} className="question-row-q-icon" />
             <button type="button" className="btn btn-link title p-0" onClick={() => openModal(q)}>
               {q.text}
             </button>
             <span className="question-row-answers">
-              <img src={aIcon} alt="Assigned answers" className="question-row-answers-a-icon" />
+              <img src={aIcon} alt={t('Assigned answers')} className="question-row-answers-a-icon" />
               {q.num_of_assigned_answers}
             </span>
-            <Button type="button" variant="outline-danger" size="sm" aria-label="Delete question" onClick={() => handleDelete(q.id)}>✕</Button>
+            <Button type="button" variant="outline-danger" size="sm" aria-label={t('Delete question')} onClick={() => handleDelete(q.id)}>✕</Button>
           </div>
         ))
       )}

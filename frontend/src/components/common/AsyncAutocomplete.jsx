@@ -73,5 +73,14 @@ export default function AsyncAutocomplete({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Tom Select copies the placeholder when it is created; keep it in step
+  // when the text changes later (e.g. the UI language is switched).
+  useEffect(() => {
+    const ts = tomRef.current
+    if (!ts) return
+    ts.settings.placeholder = placeholder
+    ts.inputState()
+  }, [placeholder])
+
   return <input ref={inputRef} type="text" placeholder={placeholder} className={className} />
 }

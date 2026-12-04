@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Container, Form, Button, Alert } from 'react-bootstrap'
 import { SERVER_URL } from '../config'
 import { extractDisplayText, withLineBreaks, UPLOAD_ACCEPT } from '../utils/textFormat'
+import { useLang } from '../context/LanguageContext'
 
 async function extractPdf(file) {
   const formData = new FormData()
@@ -18,6 +19,7 @@ async function extractPdf(file) {
 }
 
 export default function DocumentForm() {
+  const { t } = useLang()
   const navigate = useNavigate()
   const [values, setValues] = useState({ description: '', content: '', link: '', group_id: '' })
   const [groupOptions, setGroupOptions] = useState([])
@@ -92,11 +94,11 @@ export default function DocumentForm() {
 
   return (
     <Container>
-      <h1>Upload document</h1>
-      {error && <Alert variant="danger">{error}</Alert>}
+      <h1>{t('Upload document')}</h1>
+      {error && <Alert variant="danger">{t(error)}</Alert>}
       <Form className="document-form p-3" onSubmit={handleSubmit}>
         <Form.Group className="mb-3">
-          <Form.Label>Description</Form.Label>
+          <Form.Label>{t('Description')}</Form.Label>
           <Form.Control
             className="form-input"
             value={values.description}
@@ -104,20 +106,20 @@ export default function DocumentForm() {
           />
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Group</Form.Label>
+          <Form.Label>{t('Group')}</Form.Label>
           <Form.Select
             className="form-input"
             value={values.group_id}
             onChange={e => setValues(v => ({ ...v, group_id: e.target.value }))}
           >
-            <option value="">Select a group…</option>
+            <option value="">{t('Select a group…')}</option>
             {groupOptions.map(o => (
               <option key={o.id} value={o.id}>{o.name}</option>
             ))}
           </Form.Select>
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Upload PDF or text file</Form.Label>
+          <Form.Label>{t('Upload PDF or text file')}</Form.Label>
           <Form.Control
             type="file"
             accept={UPLOAD_ACCEPT}
@@ -125,17 +127,17 @@ export default function DocumentForm() {
             onChange={handleFileChange}
             disabled={extracting}
           />
-          {extracting && <div className="text-muted small mt-1">Extracting text…</div>}
-          {pdfFile && <div className="text-muted small mt-1">Selected: {pdfFile.name}</div>}
+          {extracting && <div className="text-muted small mt-1">{t('Extracting text…')}</div>}
+          {pdfFile && <div className="text-muted small mt-1">{t('Selected')}: {pdfFile.name}</div>}
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Content</Form.Label>
+          <Form.Label>{t('Content')}</Form.Label>
           <div className="form-input document-content-display">
             {withLineBreaks(values.content)}
           </div>
         </Form.Group>
         <Form.Group className="mb-3">
-          <Form.Label>Link</Form.Label>
+          <Form.Label>{t('Link')}</Form.Label>
           <Form.Control
             className="form-input"
             value={values.link}
@@ -144,13 +146,13 @@ export default function DocumentForm() {
         </Form.Group>
         {isDirty && (
           <>
-            <Button type="submit" variant="primary">Save</Button>{' '}
+            <Button type="submit" variant="primary">{t('Save')}</Button>{' '}
             <Button
               type="button"
               variant="outline-secondary"
               onClick={() => setValues(initialValuesRef.current)}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
           </>
         )}

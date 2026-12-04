@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import List from '../components/answer/List'
 import AsyncAutocomplete from '../components/common/AsyncAutocomplete'
 import { SERVER_URL } from '../config'
+import { useLang } from '../context/LanguageContext'
 
 async function fetchAnswerOptions(query) {
   const params = new URLSearchParams()
@@ -15,17 +16,18 @@ async function fetchAnswerOptions(query) {
 }
 
 export default function Answers() {
+  const { t } = useLang()
   const [name, setName] = useState('')
 
   return (
     <Container>
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <h1>Answers</h1>
-        <Button as={Link} to="/answers/add" variant="primary">Add answer</Button>
+        <h1>{t('Answers')}</h1>
+        <Button as={Link} to="/answers/add" variant="primary">{t('Add answer')}</Button>
       </div>
       <AsyncAutocomplete
         className="form-input mb-3"
-        placeholder="Filter by name"
+        placeholder={t('Filter by name')}
         fetchOptions={fetchAnswerOptions}
         onInputChange={setName}
         onSelect={option => setName(option?.label || '')}
