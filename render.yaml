@@ -33,11 +33,12 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false
       # Email for account confirmation and password reset (backend/mailer.py).
-      # Without MAIL_FROM and RESEND_API_KEY, accounts are created without
-      # confirmation and password reset is unavailable.
-      - key: MAIL_FROM # sender address, on a domain verified at resend.com
+      # The free plan blocks outgoing SMTP, so email goes through an HTTP API.
+      # Without these two, accounts are created without confirmation and
+      # password reset is unavailable.
+      - key: MAIL_FROM # sender address, confirmed as a sender at brevo.com
         sync: false
-      - key: RESEND_API_KEY
+      - key: BREVO_API_KEY
         sync: false
 
   # ── React static site ───────────────────────────────────────────────────

@@ -114,13 +114,18 @@ Email is sent by `mailer.py`, configured with environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `MAIL_FROM` | sender address; always required |
-| `RESEND_API_KEY` | send through the Resend HTTP API (used on Render) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | send through SMTP instead; port 465 uses SSL, other ports STARTTLS (default 587) |
+| `MAIL_FROM` | sender address; always required (`SMTP_FROM` is accepted as another name) |
+| `BREVO_API_KEY` | send through the Brevo HTTP API; the sender can be a single address confirmed at brevo.com, e.g. a Gmail address (used on Render) |
+| `RESEND_API_KEY` | send through the Resend HTTP API; the sender must be on a domain verified at resend.com |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | send through SMTP; port 465 uses SSL, other ports STARTTLS (default 587) |
 
-If `MAIL_FROM` is missing, or neither `RESEND_API_KEY` nor `SMTP_HOST` is set,
-email is off: `register` signs the user in at once without confirmation, and
-`forgot-password` answers `503`.
+When several are set, the first in the table is used. Render's free plan
+blocks outgoing SMTP (ports 25, 465, 587), so on Render use one of the HTTP
+APIs; SMTP works locally and on paid Render instances.
+
+If no sender address is set, or none of `BREVO_API_KEY`, `RESEND_API_KEY` and
+`SMTP_HOST` is set, email is off: `register` signs the user in at once without
+confirmation, and `forgot-password` answers `503`.
 
 ## CORS note
 
