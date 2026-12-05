@@ -1,70 +1,99 @@
-# Claude + Flask + React Setup
+# Knowledge: Flask API
 
-## Backend (Flask)
+The backend of the Knowledge app: a company uploads documents, maintains
+groups, questions and answers, and asks questions that are answered from the
+uploaded documents by vector search and Claude. The React app is in
+`../frontend` (see its README).
+
+## Run locally
 
 ```
 cd backend
-python -m venv venv
-source venv/bin/activate      # Windows: venv\Scripts\activate
+python -m venv .venv
+.venv\Scriptsctivate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-```
-
-Edit `.env` and paste your real key from console.anthropic.com:
-
-```
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-Run it:
-
-```
 python app.py
 ```
 
-This starts the server at `http://localhost:5000` with two endpoints:
+The API listens on `http://localhost:5000`. Start the React app separately
+(`yarn dev` in `../frontend`, at `http://localhost:5173`).
 
-- `POST /api/chat` — returns the full reply as JSON: `{ "reply": "..." }`
-- `POST /api/chat/stream` — streams the reply as plain text chunks
+Sign in with the demo user (the "Sign in as Demo user" button), or create an
+account.
 
-Both expect: `{ "messages": [{ "role": "user", "content": "Hello" }] }`
+## Settings
 
-## Frontend (React)
+Settings are environment variables, read locally from `backend/.env` (not
+committed) and on Render from the service's environment.
 
-Drop `frontend-src/Chat.jsx` into your React app's `src/` folder, then use it:
+| Variable | Meaning |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | key from console.anthropic.com; required for Claude's answers and for reading scanned PDFs |
+| `MODEL` | Claude model; default `claude-fable-5-2` |
+| `SECRET_KEY` | signs the session cookie, login tokens and emailed links; changing it signs everyone out |
+| `FRONTEND_URL` | address of the React app; default `http://localhost:5173`. Used for CORS and for the links in emails |
+| `FLASK_ENV` | `production` on Render, which makes the session cookie work across the two `onrender.com` sites |
+| `DATABASE_URL` | PostgreSQL connection string; empty means the SQLite file `my.db` (see Database) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | email sending (see Sending email) |
+| `MOBILE_APP_ORIGINS` | extra browser origins allowed to call the API (see CORS note) |
+| `ANSWER_LANGUAGE` | language of Claude's answers when the client sends none; default Serbian (latinica) |
 
-```jsx
-import Chat from "./Chat";
+`ANTHROPIC_API_KEY` is read only by the backend. The React app never sees it;
+never put it in a variable prefixed with `VITE_`, since those are bundled into
+the browser code.
 
-function App() {
-  return <Chat />;
-}
+## What the API does
 
-export default App;
-```
+All routes are under `/api` and, apart from sign-in, need a signed-in user.
 
-If you don't have a React app yet:
+- **Groups** (`/api/groups`): a tree of groups; questions and documents
+  belong to a group.
+- **Questions** (`/api/questions`) and **answers** (`/api/answers`): the
+  maintained questions and answers, and which answers are assigned to which
+  question.
+- **Documents** (`/api/documents`): upload of PDF and text files. The text is
+  extracted on the server; a scanned PDF is read by Claude.
+- **Search** (`/api/questions/search`, `/api/documents/search`,
+  `/api/questions/ask`, `/api/questions/from-filter`,
+  `/api/questions/<id>/candidate-answers`): what the search sidebar uses.
+- **Chat** (`/api/chat`): Claude answers a question from a document.
+- **Accounts** (`/api/auth/...`): see Accounts and sign-in.
 
-```
-npm create vite@latest my-app -- --template react
-cd my-app
-npm install
-```
+Errors are always JSON: `{"error": "..."}`.
 
-Then copy `Chat.jsx` into `my-app/src/` and import it in `App.jsx` as above.
+## Data loaded at first start
 
-Run it:
+With an empty database the app creates:
 
-```
-npm run dev
-```
+- the demo user;
+- the groups in `database/import/groups.json` (child groups nested under
+  `"children"`, or listed with `"parent_id"`);
+- the documents named in `SEED_DOCUMENT_FILES` in `database/db.py`, read
+  from `database/import/`.
 
-## Why the key lives only in the backend
+Each step is skipped once its table has any row.
 
-`ANTHROPIC_API_KEY` is read by Flask from `.env` on the server. The React app
-never sees it — it only talks to your own `/api/chat` endpoint. This is the
-correct pattern; never expose this key in frontend code or env vars prefixed
-with `VITE_`/`REACT_APP_`, since those get bundled into the browser bundle.
+## Deploy on Render
+
+`../render.yaml` is a Render Blueprint with three parts: this API
+(`claude-flask-react-api`), the React static site (`claude-flask-react-1`) and
+the PostgreSQL database (`claude-flask-react-db`), all in Frankfurt.
+
+1. In Render choose New > Blueprint and select the repository, or sync the
+   existing Blueprint after a change to `render.yaml`.
+2. Enter the values Render asks for: `ANTHROPIC_API_KEY`, and the `SMTP_*`
+   values if email should be sent.
+3. Later pushes to `main` deploy automatically.
+
+Limits of the free plans:
+
+- The API sleeps after about 15 minutes without requests; the next request
+  takes up to a minute.
+- The free PostgreSQL database is deleted 30 days after it is created unless
+  it is upgraded, and has no backups.
+- Outgoing SMTP is blocked, so emails cannot be sent (see Sending email).
+- Memory is 512 MB. The embedding model used for search needs about that
+  much, so the first search after a start can fail with a 502.
 
 ## Database
 
@@ -156,27 +185,3 @@ The API accepts browser requests from `FRONTEND_URL` only. A hybrid mobile app
 whose web view has its own origin is added with `MOBILE_APP_ORIGINS`, a
 comma-separated list, e.g. `capacitor://localhost,http://localhost`. A native
 mobile app is not subject to CORS and needs no entry.
-
-## Streaming (optional)
-
-To use `/api/chat/stream` from React, read the response body as a stream
-instead of `res.json()`:
-
-```js
-const res = await fetch(`${BACKEND_URL}/api/chat/stream`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ messages: newMessages }),
-});
-
-const reader = res.body.getReader();
-const decoder = new TextDecoder();
-let result = "";
-
-while (true) {
-  const { done, value } = await reader.read();
-  if (done) break;
-  result += decoder.decode(value);
-  // update state with `result` as it grows
-}
-```

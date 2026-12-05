@@ -1,11 +1,36 @@
-# React + Vite
+# Knowledge: React app
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The browser side of the Knowledge app, built with React and Vite. It talks to
+the Flask API in `../backend` (see its README for the API, the database, email
+and deployment).
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```
+cd frontend
+yarn
+yarn dev
+```
+
+The app opens at `http://localhost:5173` and expects the API at
+`http://localhost:5000`. To use another API address, set `VITE_SERVER_URL`
+before `yarn dev` or `yarn build`; the value is fixed into the built files.
+
+`yarn build` writes the site to `dist/`, which is what Render publishes.
+`yarn lint` runs Oxlint.
+
+## Pages
+
+- **Home** (`/`): a short description of the app.
+- **Groups** (`/groups`): the tree of groups with their questions; a
+  question's assigned answers are edited here.
+- **Answers** (`/answers`) and **Documents** (`/documents`): lists with add,
+  edit and delete; documents are uploaded as PDF or text files.
+- **Search** (the magnifier in the header): opens the right-hand sidebar,
+  where a typed question is matched against saved questions and documents,
+  and Claude answers from the matching document.
+
+Everything except Home and the sign-in pages needs a signed-in user.
 
 ## Language selection (Srpski / English / Español)
 
