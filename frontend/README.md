@@ -52,6 +52,28 @@ Sign-in is by email and password; the API is described in
   `forgotPassword` and `resetPassword`. The browser stays signed in through
   the session cookie; the token in the sign-in response is for other clients.
 
+### Emails
+
+The confirmation and reset emails are sent by the backend over SMTP
+(`backend/mailer.py`; settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+`SMTP_PASSWORD`, `SMTP_FROM` in `backend/.env`). They are written in the
+language selected in the header, which the pages send as `lang`.
+
+- When SMTP is not configured, creating an account signs the user in at once,
+  with no confirmation step, and "Forgot password?" shows
+  "Email sending is not set up on this server".
+- Render's free plan blocks outgoing SMTP. With the SMTP settings present
+  there, creating an account fails with "Could not send the email"; sending
+  from Render needs a paid instance.
+- The links in the emails point to this app (`FRONTEND_URL` on the backend),
+  so `FRONTEND_URL` must be the address users open in the browser.
+
+### Other apps (mobile)
+
+Another app signs in through the same API and keeps the `token` from the
+response instead of the cookie; see "Signing in from another app (mobile)" in
+`backend/README.md`. The links in the emails still open this web app.
+
 ## React Compiler
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
