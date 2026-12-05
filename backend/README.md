@@ -66,6 +66,29 @@ never sees it — it only talks to your own `/api/chat` endpoint. This is the
 correct pattern; never expose this key in frontend code or env vars prefixed
 with `VITE_`/`REACT_APP_`, since those get bundled into the browser bundle.
 
+## Database
+
+The app uses PostgreSQL when the `DATABASE_URL` environment variable is set,
+and otherwise the SQLite file `backend/my.db`.
+
+- **Locally:** leave `DATABASE_URL` empty to keep using `my.db`. To try
+  PostgreSQL locally, set it to a connection string such as
+  `postgresql://user:password@localhost:5432/knowledge`.
+- **On Render:** `render.yaml` declares the database `claude-flask-react-db`
+  and passes its connection string to the API as `DATABASE_URL`, so users,
+  groups, questions, answers and documents survive deploys and restarts.
+- **Tables** are created at startup (`init_db()` in `database/db.py`) in
+  either database; an empty database also gets the demo user, the groups from
+  `database/import/groups.json` and the seed documents.
+- **Queries** in `database/db.py` are written once, in SQLite form;
+  `database/pg.py` converts each statement for PostgreSQL (placeholders,
+  `datetime('now')`, auto-increment ids, case-insensitive `LIKE`).
+- **Search indexes** (`database/faiss_*.index`) are files, not database rows.
+  When they are missing (after a deploy on Render) they are rebuilt from the
+  rows on the first search.
+- Nothing copies data from `my.db` into PostgreSQL; the PostgreSQL database
+  starts with the seed data only.
+
 ## Accounts and sign-in
 
 Sign-in is by email and password (Google sign-in was removed). All routes take

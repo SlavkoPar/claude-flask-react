@@ -31,3 +31,4 @@ httpx==0.28.1
 urllib3==2.7.0
 
 pip-system-certs==5.3  # use OS certificate store (fixes SSL errors behind Avast/corporate TLS inspection on Windows)
+psycopg[binary]==3.3.9

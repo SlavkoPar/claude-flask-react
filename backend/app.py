@@ -6,7 +6,6 @@ import os
 import re
 import ssl
 import urllib3
-import sqlite3
 import warnings
 from flask import Flask, request, jsonify, Response, stream_with_context, session, redirect, send_file
 from flask_cors import CORS
@@ -17,6 +16,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 from database.db import (
     get_db,
+    IntegrityError,
     init_db,
     seed_db,
     get_user_by_email,
@@ -412,7 +412,7 @@ def groups_create():
         return jsonify({"error": error, "values": values}), 400
     try:
         group_id = create_group(user_id, values["name"], values["parent_id"], values["description"])
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "A group with this name already exists under the same parent", "values": values}), 400
     return jsonify(get_group(group_id)), 201
 
@@ -429,7 +429,7 @@ def groups_update(group_id):
         return jsonify({"error": error, "values": values}), 400
     try:
         update_group(group_id, values["name"], values["parent_id"], values["description"])
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "A group with this name already exists under the same parent", "values": values}), 400
     return jsonify(get_group(group_id))
 
@@ -442,7 +442,7 @@ def groups_delete(group_id):
         return jsonify({"error": "Group not found"}), 404
     try:
         delete_group(group_id)
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "Cannot delete a group that still has child groups or questions"}), 400
     return jsonify({"ok": True})
 
@@ -485,7 +485,7 @@ def questions_create():
         return jsonify({"error": error, "values": values}), 400
     try:
         question_id = create_question(user_id, int(group_id), values["text"], values["description"])
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "A question with this text already exists", "values": values}), 400
     return jsonify(get_question(question_id)), 201
 
@@ -502,7 +502,7 @@ def questions_update(question_id):
         return jsonify({"error": error, "values": values}), 400
     try:
         update_question(question_id, values["text"], values["description"])
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "A question with this text already exists", "values": values}), 400
     return jsonify(get_question(question_id))
 
@@ -561,7 +561,7 @@ def answers_create():
         return jsonify({"error": error, "values": values}), 400
     try:
         answer_id = create_answer(user_id, values["short_desc"], values["description"], values["link"])
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "An answer with this short description already exists", "values": values}), 400
     return jsonify(get_answer(answer_id)), 201
 
@@ -578,7 +578,7 @@ def answers_update(answer_id):
         return jsonify({"error": error, "values": values}), 400
     try:
         update_answer(answer_id, values["short_desc"], values["description"], values["link"])
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "An answer with this short description already exists", "values": values}), 400
     return jsonify(get_answer(answer_id))
 
@@ -591,7 +591,7 @@ def answers_delete(answer_id):
         return jsonify({"error": "Answer not found"}), 404
     try:
         delete_answer(answer_id)
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         return jsonify({"error": "Cannot delete an answer that is still assigned to questions"}), 400
     return jsonify({"ok": True})
 

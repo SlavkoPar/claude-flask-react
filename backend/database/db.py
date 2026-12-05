@@ -5,6 +5,7 @@ import sqlite3
 from werkzeug.security import generate_password_hash
 
 from database import claude_client
+from database import pg
 from database import vector_store
 
 logger = logging.getLogger(__name__)
@@ -13,11 +14,56 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "my.db")
 IMPORT_DIR = os.path.join(os.path.dirname(__file__), "import")
 
 
+# Raised when a row breaks a UNIQUE or foreign-key rule, by either database.
+IntegrityError = (sqlite3.IntegrityError, pg.IntegrityError)
+
+
+def database_url():
+    """The PostgreSQL connection string, or "" to use the SQLite file DB_PATH.
+    Read on every call, because .env is loaded after this module is imported."""
+    return (os.environ.get("DATABASE_URL") or "").strip()
+
+
+def is_postgres():
+    return bool(database_url())
+
+
 def get_db():
+    """A new connection: PostgreSQL when DATABASE_URL is set (Render), else the
+    local SQLite file. The queries below are written for SQLite; database/pg.py
+    adapts them for PostgreSQL."""
+    url = database_url()
+    if url:
+        return pg.connect(url)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
+
+
+def _add_column(conn, table, definition):
+    """Migration step: adds a column to a table created before the column
+    existed. Returns True if SQLite added it now."""
+    if is_postgres():
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {definition}")
+        conn.commit()
+        return False
+    try:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {definition}")
+        conn.commit()
+        return True
+    except sqlite3.OperationalError:
+        return False  # column already exists
+
+
+def _sync_id_sequence(conn, table):
+    """After rows were inserted with explicit ids: makes PostgreSQL's id
+    counter continue after the highest id. SQLite does this by itself."""
+    if is_postgres():
+        conn.execute(
+            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+            f"COALESCE((SELECT MAX(id) FROM {table}), 1))"
+        )
 
 
 def init_db():
@@ -34,24 +80,16 @@ def init_db():
     """)
     conn.commit()
     # Migration: add google_id to databases created before this column existed
-    try:
-        conn.execute("ALTER TABLE users ADD COLUMN google_id TEXT")
-        conn.commit()
+    if _add_column(conn, "users", "google_id TEXT"):
         conn.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id "
             "ON users (google_id) WHERE google_id IS NOT NULL"
         )
         conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
     # Migration: email_verified. Accounts that existed before email
     # verification was introduced (the default) count as verified; accounts
     # registered from now on are inserted with 0 until they confirm.
-    try:
-        conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    _add_column(conn, "users", "email_verified INTEGER NOT NULL DEFAULT 1")
     conn.close()
 
     conn = get_db()
@@ -62,18 +100,14 @@ def init_db():
             user_id INTEGER NOT NULL REFERENCES users(id),
             name TEXT NOT NULL,
             description TEXT,
-            has_child_groups BOOLEAN NOT NULL DEFAULT 0,
+            has_child_groups INTEGER NOT NULL DEFAULT 0,
             created_at TEXT DEFAULT (datetime('now')),
             UNIQUE (parent_id, name)
         )
     """)
     conn.commit()
     # Migration: add num_of_questions to databases created before this column existed
-    try:
-        conn.execute("ALTER TABLE groups ADD COLUMN num_of_questions INTEGER NOT NULL DEFAULT 0")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    _add_column(conn, "groups", "num_of_questions INTEGER NOT NULL DEFAULT 0")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_groups_parent_name ON groups (parent_id, name)"
     )
@@ -94,17 +128,9 @@ def init_db():
     """)
     conn.commit()
     # Migration: add num_of_assigned_answers to databases created before this column existed
-    try:
-        conn.execute("ALTER TABLE questions ADD COLUMN num_of_assigned_answers INTEGER NOT NULL DEFAULT 0")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    _add_column(conn, "questions", "num_of_assigned_answers INTEGER NOT NULL DEFAULT 0")
     # Migration: add modified_at to databases created before this column existed
-    try:
-        conn.execute("ALTER TABLE questions ADD COLUMN modified_at TEXT")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    _add_column(conn, "questions", "modified_at TEXT")
     conn.execute("UPDATE questions SET modified_at = created_at WHERE modified_at IS NULL")
     conn.commit()
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_questions_text ON questions (text)")
@@ -136,12 +162,6 @@ def init_db():
         )
     """)
     conn.commit()
-    # Migration: rename clicks_to_Fixed to clicks_to_Fixed on databases created before this rename
-    try:
-        conn.execute("ALTER TABLE question_answers RENAME COLUMN clicks_to_Fixed TO clicks_to_Fixed")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # already renamed (or column never existed)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -166,32 +186,16 @@ def init_db():
     conn.commit()
     # Migration: add pdf_filename/pdf_data to databases created before the
     # original PDF upload was also stored (not just its extracted text)
-    try:
-        conn.execute("ALTER TABLE documents ADD COLUMN pdf_filename TEXT")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
-    try:
-        conn.execute("ALTER TABLE documents ADD COLUMN pdf_data BLOB")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    _add_column(conn, "documents", "pdf_filename TEXT")
+    _add_column(conn, "documents", "pdf_data BLOB")
     # Migration: add group_id to databases created before documents were
     # grouped. Left nullable here (existing rows have none yet) — see
     # backfill_document_groups(), which files them under "Uncategorized".
-    try:
-        conn.execute("ALTER TABLE documents ADD COLUMN group_id INTEGER REFERENCES groups(id)")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    _add_column(conn, "documents", "group_id INTEGER REFERENCES groups(id)")
     # Migration: add claude_file_id — caches the Anthropic Files API file_id
     # for a document's PDF (uploaded at import/creation time) so callers like
     # /api/chat can reference it without re-uploading the same bytes.
-    try:
-        conn.execute("ALTER TABLE documents ADD COLUMN claude_file_id TEXT")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # column already exists
+    _add_column(conn, "documents", "claude_file_id TEXT")
     conn.close()
 
 
@@ -234,13 +238,15 @@ def _insert_group_tree(conn, node, parent_id):
     columns, params = ["parent_id", "user_id", "name", "description"], [
         parent_id, 1, node["name"].strip(), node.get("description"),
     ]
-    for column in ("id", "created_at"):  # optional: SQLite fills them in when absent
+    for column in ("id", "created_at"):  # optional: the database fills them in when absent
         if node.get(column) is not None:
             columns.append(column)
             params.append(node[column])
     cursor = conn.execute(
         f"INSERT INTO groups ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})", params
     )
+    if node.get("id") is not None:
+        _sync_id_sequence(conn, "groups")  # so ids assigned to later groups do not collide
     for child in node.get("children") or []:
         _insert_group_tree(conn, child, cursor.lastrowid)
 
@@ -273,7 +279,7 @@ def seed_groups():
                     _insert_group_tree(conn, g, g.get("parent_id"))
                 inserted_ids = {row["id"] for row in conn.execute("SELECT id FROM groups")}
                 pending = [g for g in pending if g not in ready]
-        except sqlite3.IntegrityError as e:
+        except IntegrityError as e:
             # e.g. two groups with the same name under one parent
             raise ValueError(f"groups.json is inconsistent: {e}") from e
 
@@ -315,6 +321,7 @@ def seed_questions():
             "VALUES (?, ?, ?, ?, ?, ?)",
             (q["id"], 1, q["group_id"], q["text"], q["description"], q["created_at"]),
         )
+    _sync_id_sequence(conn, "questions")
     conn.execute("""
         UPDATE groups SET num_of_questions =
             (SELECT COUNT(*) FROM questions q WHERE q.group_id = groups.id)
@@ -337,6 +344,7 @@ def seed_answers():
             "VALUES (?, ?, ?, ?, ?, ?)",
             (a["id"], 1, a["short_desc"], a["description"], a["link"], a["created_at"]),
         )
+    _sync_id_sequence(conn, "answers")
     conn.commit()
     conn.close()
 
@@ -355,6 +363,7 @@ def seed_question_answers():
             "VALUES (?, ?, ?, ?, ?)",
             (qa["id"], qa["question_id"], qa["answer_id"], 1, qa["created_at"]),
         )
+    _sync_id_sequence(conn, "question_answers")
     conn.execute("""
         UPDATE questions SET num_of_assigned_answers =
             (SELECT COUNT(*) FROM question_answers qa WHERE qa.question_id = questions.id)
@@ -365,7 +374,7 @@ def seed_question_answers():
 
 def get_user_by_email(email):
     conn = get_db()
-    user = conn.execute("SELECT * FROM users WHERE email = ? COLLATE NOCASE", (email,)).fetchone()
+    user = conn.execute("SELECT * FROM users WHERE lower(email) = lower(?)", (email,)).fetchone()
     conn.close()
     return dict(user) if user else None
 
@@ -489,7 +498,8 @@ def _recompute_has_child_groups(conn, group_id):
         return
     conn.execute(
         "UPDATE groups SET has_child_groups = "
-        "EXISTS(SELECT 1 FROM groups c WHERE c.parent_id = groups.id) WHERE id = ?",
+        "CASE WHEN EXISTS(SELECT 1 FROM groups c WHERE c.parent_id = groups.id) THEN 1 ELSE 0 END "
+        "WHERE id = ?",
         (group_id,),
     )
 
@@ -706,16 +716,20 @@ def update_question(question_id, text, description):
 
 def delete_question(question_id):
     conn = get_db()
-    old = conn.execute(
-        "SELECT group_id FROM questions WHERE id = ?", (question_id,)
-    ).fetchone()
-    group_id = old["group_id"] if old else None
-    conn.execute("DELETE FROM question_answers WHERE question_id = ?", (question_id,))
-    conn.execute("DELETE FROM questions WHERE id = ?", (question_id,))
-    if group_id is not None:
-        _recompute_num_of_questions(conn, group_id)
-    conn.commit()
-    conn.close()
+    try:
+        old = conn.execute(
+            "SELECT group_id FROM questions WHERE id = ?", (question_id,)
+        ).fetchone()
+        group_id = old["group_id"] if old else None
+        # history rows (fixed / not fixed clicks) reference the question too
+        conn.execute("DELETE FROM history WHERE question_id = ?", (question_id,))
+        conn.execute("DELETE FROM question_answers WHERE question_id = ?", (question_id,))
+        conn.execute("DELETE FROM questions WHERE id = ?", (question_id,))
+        if group_id is not None:
+            _recompute_num_of_questions(conn, group_id)
+        conn.commit()
+    finally:
+        conn.close()
     vector_store.remove_embedding("questions", question_id)
     logger.info("questions/delete id=%s", question_id)
 
@@ -788,6 +802,9 @@ def update_answer(answer_id, short_desc, description, link):
 def delete_answer(answer_id):
     conn = get_db()
     try:
+        # History of an answer goes with it. If the answer is still assigned to
+        # a question, the next statement fails and nothing is deleted.
+        conn.execute("DELETE FROM history WHERE answer_id = ?", (answer_id,))
         conn.execute("DELETE FROM answers WHERE id = ?", (answer_id,))
         conn.commit()
     finally:
@@ -839,7 +856,7 @@ def seed_documents(filenames=SEED_DOCUMENT_FILES):
 
     Deliberately cheap, since it runs at startup: no Claude calls, and no
     embeddings either - those are added on the first search (see
-    _ensure_document_embeddings), so starting the server does not load the
+    _ensure_embeddings), so starting the server does not load the
     embedding model. Returns the ids of the documents created."""
     conn = get_db()
     has_documents = conn.execute("SELECT id FROM documents LIMIT 1").fetchone()
@@ -879,27 +896,35 @@ def seed_documents(filenames=SEED_DOCUMENT_FILES):
     return document_ids
 
 
-_document_embeddings_checked = False
+_embeddings_checked = set()
 
 
-def _ensure_document_embeddings():
-    """Once per process, before the first document search: embeds every
-    document that has no vector in the index yet (the ones seed_documents
-    inserted). Documents created through the app are embedded as they are
-    saved, so normally there is nothing to do and the model is not loaded."""
-    global _document_embeddings_checked
-    if _document_embeddings_checked:
+def _ensure_embeddings(namespace):
+    """Once per process, before the first search of an index ("documents",
+    "questions" or "answers"): embeds every row that has no vector in it yet.
+    That is the seeded documents, and, when the rows live in PostgreSQL,
+    everything after a deploy or restart on Render, where the index files are
+    lost but the rows are kept. When nothing is missing the embedding model is
+    not loaded."""
+    if namespace in _embeddings_checked:
         return
     conn = get_db()
-    rows = conn.execute("SELECT id, description, content FROM documents").fetchall()
+    if namespace == "documents":
+        rows = conn.execute("SELECT id, description, content FROM documents").fetchall()
+        texts = {r["id"]: _document_embedding_text(r["description"], r["content"]) for r in rows}
+    elif namespace == "questions":
+        rows = conn.execute("SELECT id, text, description FROM questions").fetchall()
+        texts = {r["id"]: _question_embedding_text(r["text"], r["description"]) for r in rows}
+    else:
+        rows = conn.execute("SELECT id, short_desc, description FROM answers").fetchall()
+        texts = {r["id"]: _answer_embedding_text(r["short_desc"], r["description"]) for r in rows}
     conn.close()
-    missing = set(vector_store.missing_ids("documents", [r["id"] for r in rows]))
-    for r in rows:
-        if r["id"] in missing:
-            vector_store.add_embedding("documents", r["id"], _document_embedding_text(r["description"], r["content"]))
+    missing = vector_store.missing_ids(namespace, list(texts))
+    for item_id in missing:
+        vector_store.add_embedding(namespace, item_id, texts[item_id])
     if missing:
-        logger.info("documents: embedded %d document(s) that had no vector yet", len(missing))
-    _document_embeddings_checked = True
+        logger.info("%s: embedded %d row(s) that had no vector yet", namespace, len(missing))
+    _embeddings_checked.add(namespace)
 
 
 def backfill_document_embeddings():
@@ -919,7 +944,7 @@ def _document_snippet(content, length=300):
 def search_documents(query, k=5):
     """Semantic search over document embeddings. Returns documents ranked by
     FAISS L2 distance (ascending, so most relevant first)."""
-    _ensure_document_embeddings()
+    _ensure_embeddings("documents")
     matches = vector_store.search("documents", query, k=k, max_distance=DOCUMENT_MATCH_MAX_DISTANCE)
     if not matches:
         return []
@@ -959,7 +984,7 @@ def _documents_matching_filter(filter_text, k=5):
     """Same FAISS document search as search_documents, but returns full rows
     (content + created_at) needed to extract filter-matched answers, ordered
     by created_at ascending per the vector-search spec's assignment rule."""
-    _ensure_document_embeddings()
+    _ensure_embeddings("documents")
     matches = vector_store.search("documents", filter_text, k=k)
     if not matches:
         return []
@@ -998,7 +1023,7 @@ def _get_or_create_answer_from_paragraph(user_id, paragraph, short_desc=None):
         short_desc = paragraph if len(paragraph) <= 80 else paragraph[:77] + "…"
     try:
         return create_answer(user_id, short_desc, paragraph, None)
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         # Two distinct paragraphs can truncate to the same short_desc (now UNIQUE)
         # even though their full descriptions differ — reuse the existing answer.
         return _find_answer_by_short_desc(short_desc)
@@ -1209,6 +1234,7 @@ QUESTION_MATCH_MAX_DISTANCE = 1.1
 
 
 def search_questions(query, limit=20):
+    _ensure_embeddings("questions")
     matches = vector_store.search("questions", query, k=limit, max_distance=QUESTION_MATCH_MAX_DISTANCE)
     if not matches:
         return []
@@ -1234,6 +1260,7 @@ def get_candidate_answers(question_id, k=10):
     if not question:
         return []
 
+    _ensure_embeddings("answers")
     conn = get_db()
     assigned = [dict(r) for r in conn.execute(
         "SELECT a.id, a.short_desc, a.description, a.link, qa.clicks_to_Fixed "
