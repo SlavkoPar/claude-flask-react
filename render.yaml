@@ -4,11 +4,6 @@
 # database. If you rename a service or Render assigns a different subdomain,
 # update the URL values marked "URL" below.
 
-services: the Flask API and the React static site.
-# If you rename a service or Render assigns a different subdomain, update
-# the three URL values marked "URL" below and the redirect URI in Google
-# Cloud Console (<API URL>/auth/google/callback).
-
 services:
   # ── Flask API ───────────────────────────────────────────────────────────
   - type: web
