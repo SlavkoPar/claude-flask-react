@@ -2,7 +2,6 @@ import { Navbar, Nav, NavDropdown, Container } from 'react-bootstrap'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
-import { SERVER_URL } from '../config'
 import { useLang, LANGUAGES } from '../context/LanguageContext'
 
 export default function NavBar({ onToggleSidebar }) {
@@ -44,7 +43,7 @@ export default function NavBar({ onToggleSidebar }) {
               </NavDropdown>
             ) : (
               <>
-                <Nav.Link href={`${SERVER_URL}/auth/google`}>{t('Sign in with Google')}</Nav.Link>
+                <Nav.Link as={NavLink} to="/login">{t('Sign in')}</Nav.Link>
                 <Nav.Link onClick={demoLogin}>{t('Sign in as Demo user')}</Nav.Link>
               </>
             )}

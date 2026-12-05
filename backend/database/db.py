@@ -44,6 +44,14 @@ def init_db():
         conn.commit()
     except sqlite3.OperationalError:
         pass  # column already exists
+    # Migration: email_verified. Accounts that existed before email
+    # verification was introduced (the default) count as verified; accounts
+    # registered from now on are inserted with 0 until they confirm.
+    try:
+        conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass  # column already exists
     conn.close()
 
     conn = get_db()
@@ -357,9 +365,54 @@ def seed_question_answers():
 
 def get_user_by_email(email):
     conn = get_db()
-    user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    user = conn.execute("SELECT * FROM users WHERE email = ? COLLATE NOCASE", (email,)).fetchone()
     conn.close()
     return dict(user) if user else None
+
+
+def get_user(user_id):
+    conn = get_db()
+    user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    conn.close()
+    return dict(user) if user else None
+
+
+def create_user(name, email, password_hash, email_verified=False):
+    conn = get_db()
+    cursor = conn.execute(
+        "INSERT INTO users (name, email, password_hash, email_verified) VALUES (?, ?, ?, ?)",
+        (name, email, password_hash, int(email_verified)),
+    )
+    conn.commit()
+    user_id = cursor.lastrowid
+    conn.close()
+    return user_id
+
+
+def delete_user(user_id):
+    conn = get_db()
+    conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    conn.commit()
+    conn.close()
+
+
+def set_email_verified(user_id):
+    conn = get_db()
+    conn.execute("UPDATE users SET email_verified = 1 WHERE id = ?", (user_id,))
+    conn.commit()
+    conn.close()
+
+
+def set_password(user_id, password_hash):
+    """Also marks the email verified: a password is only reset through a link
+    that was sent to that address."""
+    conn = get_db()
+    conn.execute(
+        "UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?",
+        (password_hash, user_id),
+    )
+    conn.commit()
+    conn.close()
 
 
 def get_or_create_google_user(name, email, google_id):

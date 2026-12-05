@@ -25,16 +25,19 @@ services:
         value: claude-fable-5-2
       - key: FRONTEND_URL # URL of the static site below
         value: https://claude-flask-react-1.onrender.com
-      - key: VITE_SERVER_URL # URL of this service (Google OAuth redirect base)
+      - key: VITE_SERVER_URL # URL of this service
         value: https://claude-flask-react-api.onrender.com
       - key: SECRET_KEY
         generateValue: true
       # Secrets — entered in the Render dashboard, never committed.
       - key: ANTHROPIC_API_KEY
         sync: false
-      - key: GOOGLE_CLIENT_ID
+      # Email for account confirmation and password reset (backend/mailer.py).
+      # Without MAIL_FROM and RESEND_API_KEY, accounts are created without
+      # confirmation and password reset is unavailable.
+      - key: MAIL_FROM # sender address, on a domain verified at resend.com
         sync: false
-      - key: GOOGLE_CLIENT_SECRET
+      - key: RESEND_API_KEY
         sync: false
 
   # ── React static site ───────────────────────────────────────────────────

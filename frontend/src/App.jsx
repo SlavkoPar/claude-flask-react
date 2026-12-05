@@ -3,6 +3,8 @@ import { Routes, Route } from 'react-router-dom'
 import NavBar from './components/NavBar'
 import ProtectedRoute from './components/ProtectedRoute'
 import Login from './pages/Login'
+import VerifyEmail from './pages/VerifyEmail'
+import ResetPassword from './pages/ResetPassword'
 import Groups from './pages/Groups'
 import Group from './components/group/Group'
 import Answers from './pages/Answers'
@@ -124,6 +126,8 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/groups" element={<ProtectedRoute><Groups /></ProtectedRoute>} />
         <Route path="/groups/add" element={<ProtectedRoute><Group /></ProtectedRoute>} />
         <Route path="/groups/:id/edit" element={<ProtectedRoute><Group /></ProtectedRoute>} />

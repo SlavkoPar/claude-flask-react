@@ -1,7 +1,9 @@
+import hashlib
 import io
 import json
 import logging
 import os
+import re
 import ssl
 import urllib3
 import sqlite3
@@ -10,9 +12,9 @@ from flask import Flask, request, jsonify, Response, stream_with_context, sessio
 from flask_cors import CORS
 from anthropic import Anthropic
 from dotenv import load_dotenv
-from authlib.integrations.flask_client import OAuth
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 from werkzeug.exceptions import HTTPException
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from database.db import (
     get_db,
     init_db,
@@ -23,7 +25,11 @@ from database.db import (
     seed_questions,
     seed_answers,
     seed_question_answers,
-    get_or_create_google_user,
+    create_user,
+    delete_user,
+    get_user,
+    set_email_verified,
+    set_password,
     get_groups,
     get_group_options,
     get_or_create_uncategorized_group,
@@ -66,6 +72,7 @@ from database.db import (
 )
 from scripts.clean_db import main as clean_db_main
 from database import claude_client
+import mailer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -95,27 +102,26 @@ app.config.update(
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
 )
 
-# CORS(app, supports_credentials=True, origins=[FRONTEND_URL])
-# This explicitly allows your React application domain
-CORS(app, resources={r"/api/*": {"origins": FRONTEND_URL}}, supports_credentials=True)
+# Browsers allowed to call the API: the React app, plus any origins listed in
+# MOBILE_APP_ORIGINS (comma separated) for a hybrid mobile app whose web view
+# has its own origin, e.g. "capacitor://localhost,http://localhost". A native
+# mobile app is not subject to CORS and needs no entry here.
+CORS_ORIGINS = [FRONTEND_URL] + [
+    o.strip() for o in os.environ.get("MOBILE_APP_ORIGINS", "").split(",") if o.strip()
+]
+CORS(app, resources={r"/api/*": {"origins": CORS_ORIGINS}}, supports_credentials=True)
 
-
-# client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
-# MODEL = os.environ.get("MODEL", "claude-sonnet-5")
-
-oauth = OAuth(app)
-logger.info("GOOGLE_CLIENT_ID=%s", os.environ.get("GOOGLE_CLIENT_ID"))
-logger.info("GOOGLE_CLIENT_SECRET set: %s", bool(os.environ.get("GOOGLE_CLIENT_SECRET")))
-google = oauth.register(
-    name="google",
-    client_id=os.environ.get("GOOGLE_CLIENT_ID"),
-    client_secret=os.environ.get("GOOGLE_CLIENT_SECRET"),
-    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
-    client_kwargs={"scope": "openid email profile"},
-)
-
-# GOOGLE_REDIRECT_URI = f"{FRONTEND_URL}/auth/google/callback"
-GOOGLE_REDIRECT_URI = f"{VITE_SERVER_URL}/auth/google/callback"
+# Login tokens for clients that cannot use the session cookie (a mobile app,
+# another server). Signed with SECRET_KEY, so they need no database table;
+# changing SECRET_KEY invalidates all of them.
+TOKEN_MAX_AGE = 30 * 24 * 60 * 60  # seconds
+_token_serializer = URLSafeTimedSerializer(app.secret_key, salt="api-token")
+MIN_PASSWORD_LENGTH = 8
+# Links sent by email (see mailer.py) carry tokens signed the same way.
+VERIFY_MAX_AGE = 24 * 60 * 60
+RESET_MAX_AGE = 60 * 60
+_verify_serializer = URLSafeTimedSerializer(app.secret_key, salt="verify-email")
+_reset_serializer = URLSafeTimedSerializer(app.secret_key, salt="reset-password")
 
 
 with app.app_context():
@@ -153,40 +159,176 @@ def handle_error(e):
     return jsonify({"error": f"Server error: {type(e).__name__}: {e}"}), 500
 
 
-# ── Google OAuth ──────────────────────────────────────────────────────────────
-
-@app.route("/auth/google")
-def google_login():
-    return google.authorize_redirect(GOOGLE_REDIRECT_URI)
-
-
-@app.route("/auth/google/callback")
-def google_callback():
-    token = google.authorize_access_token()
-    user_info = token.get("userinfo")
-    user = get_or_create_google_user(
-        name=user_info["name"],
-        email=user_info["email"],
-        google_id=user_info["sub"],
-    )
-    session["user_id"] = user["id"]
-    return redirect(FRONTEND_URL)
-
-
 # ── Auth API ──────────────────────────────────────────────────────────────────
+# Two ways to stay signed in after login:
+#   * the session cookie, used by the React app;
+#   * the "token" returned by login/register, sent by other clients (a mobile
+#     app) on every request as the header  Authorization: Bearer <token>
+
+def _password_stamp(user):
+    """Short fingerprint of the user's current password hash. Stored in login
+    and reset tokens, so changing the password invalidates every token issued
+    before it (and makes a reset link single-use)."""
+    return hashlib.sha256(user["password_hash"].encode()).hexdigest()[:16]
+
+
+def _issue_token(user):
+    return _token_serializer.dumps({"user_id": user["id"], "pw": _password_stamp(user)})
+
+
+def _current_user_id():
+    """The signed-in user's id: from a Bearer token if one is sent, otherwise
+    from the session cookie. None when not signed in."""
+    header = request.headers.get("Authorization", "")
+    if header.lower().startswith("bearer "):
+        try:
+            data = _token_serializer.loads(header[7:].strip(), max_age=TOKEN_MAX_AGE)
+            user = get_user(data["user_id"])
+        except (BadSignature, KeyError, TypeError):
+            return None
+        if not user or data.get("pw") != _password_stamp(user):
+            return None
+        return user["id"]
+    return session.get("user_id")
+
+
+def _login_response(user, status=200):
+    session["user_id"] = user["id"]
+    return jsonify({
+        "user": {"id": user["id"], "name": user["name"], "email": user["email"]},
+        "token": _issue_token(user),
+        "token_expires_in": TOKEN_MAX_AGE,
+    }), status
+
+
+def _valid_password(password):
+    return isinstance(password, str) and len(password) >= MIN_PASSWORD_LENGTH
+
+
+def _send_verification(user, lang):
+    token = _verify_serializer.dumps({"user_id": user["id"]})
+    mailer.send_template("verify", lang, user["email"], user["name"],
+                         f"{FRONTEND_URL}/verify-email?token={token}")
+
+
+@app.route("/api/auth/register", methods=["POST"])
+def auth_register():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    if not name:
+        return jsonify({"error": "Name is required"}), 400
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return jsonify({"error": "Enter a valid email address"}), 400
+    if not _valid_password(password):
+        return jsonify({"error": "Password must be at least 8 characters"}), 400
+    if get_user_by_email(email):
+        return jsonify({"error": "An account with this email already exists"}), 409
+    if not mailer.is_configured():
+        # No way to send the confirmation link: accept the address as it is.
+        logger.warning("email sending is not configured: %s registered without verification", email)
+        return _login_response(get_user(create_user(name, email, generate_password_hash(password), True)), 201)
+    user = get_user(create_user(name, email, generate_password_hash(password)))
+    try:
+        _send_verification(user, data.get("lang"))
+    except mailer.MailError as e:
+        logger.error("verification email to user %s failed: %s", user["id"], e)
+        delete_user(user["id"])  # so the same address can register again
+        return jsonify({"error": "Could not send the email. Try again later"}), 502
+    return jsonify({"verification_required": True, "email": email}), 201
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def auth_login():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    user = get_user_by_email(email) if email else None
+    # Same message for an unknown email and a wrong password, so the response
+    # does not reveal which emails have an account.
+    if not user or not check_password_hash(user["password_hash"], password):
+        return jsonify({"error": "Wrong email or password"}), 401
+    if not user["email_verified"]:
+        return jsonify({"error": "Email address is not confirmed", "verification_required": True}), 403
+    return _login_response(user)
+
+
+@app.route("/api/auth/verify-email", methods=["POST"])
+def auth_verify_email():
+    """Completes registration from the emailed link, and signs the user in."""
+    data = request.get_json(silent=True) or {}
+    try:
+        user = get_user(_verify_serializer.loads(data.get("token") or "", max_age=VERIFY_MAX_AGE)["user_id"])
+    except (BadSignature, KeyError, TypeError):
+        user = None
+    if not user:
+        return jsonify({"error": "This link is not valid or has expired"}), 400
+    set_email_verified(user["id"])
+    return _login_response(user)
+
+
+@app.route("/api/auth/resend-verification", methods=["POST"])
+def auth_resend_verification():
+    data = request.get_json(silent=True) or {}
+    user = get_user_by_email((data.get("email") or "").strip().lower())
+    # Always "ok": does not reveal whether the address has an account.
+    if user and not user["email_verified"] and mailer.is_configured():
+        try:
+            _send_verification(user, data.get("lang"))
+        except mailer.MailError as e:
+            logger.error("verification email to user %s failed: %s", user["id"], e)
+            return jsonify({"error": "Could not send the email. Try again later"}), 502
+    return jsonify({"ok": True})
+
+
+@app.route("/api/auth/forgot-password", methods=["POST"])
+def auth_forgot_password():
+    if not mailer.is_configured():
+        return jsonify({"error": "Email sending is not set up on this server"}), 503
+    data = request.get_json(silent=True) or {}
+    user = get_user_by_email((data.get("email") or "").strip().lower())
+    # Always "ok": does not reveal whether the address has an account.
+    if user:
+        token = _reset_serializer.dumps({"user_id": user["id"], "pw": _password_stamp(user)})
+        try:
+            mailer.send_template("reset", data.get("lang"), user["email"], user["name"],
+                                 f"{FRONTEND_URL}/reset-password?token={token}")
+        except mailer.MailError as e:
+            logger.error("reset email to user %s failed: %s", user["id"], e)
+            return jsonify({"error": "Could not send the email. Try again later"}), 502
+    return jsonify({"ok": True})
+
+
+@app.route("/api/auth/reset-password", methods=["POST"])
+def auth_reset_password():
+    """Sets a new password from the emailed link, and signs the user in."""
+    data = request.get_json(silent=True) or {}
+    password = data.get("password") or ""
+    try:
+        token = _reset_serializer.loads(data.get("token") or "", max_age=RESET_MAX_AGE)
+        user = get_user(token["user_id"])
+    except (BadSignature, KeyError, TypeError):
+        user = None
+    if not user or token.get("pw") != _password_stamp(user):
+        return jsonify({"error": "This link is not valid or has expired"}), 400
+    if not _valid_password(password):
+        return jsonify({"error": "Password must be at least 8 characters"}), 400
+    set_password(user["id"], generate_password_hash(password))
+    return _login_response(get_user(user["id"]))
+
 
 @app.route("/api/auth/demo-login", methods=["POST"])
 def demo_login():
     user = get_user_by_email("demo@my.com")
     if not user or not check_password_hash(user["password_hash"], "demo123"):
         return jsonify({"error": "Demo user not available"}), 401
-    session["user_id"] = user["id"]
-    return jsonify({"user": {"id": user["id"], "name": user["name"], "email": user["email"]}})
+    return _login_response(user)
 
 
 @app.route("/api/auth/me")
 def auth_me():
-    user_id = session.get("user_id")
+    user_id = _current_user_id()
     if not user_id:
         return jsonify({"user": None}), 401
     conn = get_db()
@@ -206,10 +348,6 @@ def auth_logout():
 
 
 # ── Groups ────────────────────────────────────────────────────────────────────
-
-def _current_user_id():
-    return session.get("user_id")
-
 
 def _parse_group_payload(data):
     """Validate a group create/update payload. Returns (values, error) where

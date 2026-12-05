@@ -66,14 +66,68 @@ never sees it — it only talks to your own `/api/chat` endpoint. This is the
 correct pattern; never expose this key in frontend code or env vars prefixed
 with `VITE_`/`REACT_APP_`, since those get bundled into the browser bundle.
 
+## Accounts and sign-in
+
+Sign-in is by email and password (Google sign-in was removed). All routes take
+and return JSON.
+
+| Route | Body | Result |
+| --- | --- | --- |
+| `POST /api/auth/register` | `name`, `email`, `password` (8+ characters), `lang` | `201 {"verification_required": true, "email"}`; a confirmation link is emailed |
+| `POST /api/auth/verify-email` | `token` (from the emailed link) | confirms the address and signs in |
+| `POST /api/auth/resend-verification` | `email`, `lang` | `{"ok": true}`; sends the confirmation link again |
+| `POST /api/auth/login` | `email`, `password` | signs in; `403` with `verification_required` if the address is not confirmed |
+| `POST /api/auth/forgot-password` | `email`, `lang` | `{"ok": true}`; emails a reset link if the account exists |
+| `POST /api/auth/reset-password` | `token` (from the emailed link), `password` | sets the password and signs in |
+| `POST /api/auth/demo-login` | none | signs in as the demo user |
+| `GET /api/auth/me` | none | `{"user": {...}}`, or `401` |
+| `POST /api/auth/logout` | none | clears the session cookie |
+
+"Signs in" means the response is
+`{"user": {"id", "name", "email"}, "token": "...", "token_expires_in": 2592000}`
+and the session cookie is set.
+
+- The confirmation link is valid for 24 hours; the reset link for 1 hour and
+  works once. Both open pages of the React app (`/verify-email`,
+  `/reset-password` under `FRONTEND_URL`).
+- `lang` (`sr`, `en` or `es`) selects the language of the email; default `sr`.
+- Accounts that existed before email confirmation was added, and the demo
+  user, count as confirmed.
+- `register`, `resend-verification` and `forgot-password` do not reveal
+  whether an email address has an account.
+
+### Signing in from another app (mobile)
+
+A client that cannot use the session cookie keeps the `token` from the
+sign-in response and sends it on every request:
+
+```
+Authorization: Bearer <token>
+```
+
+A token is valid for 30 days. Changing the password, or changing `SECRET_KEY`,
+invalidates every token issued before; logout does not.
+
+### Sending email
+
+Email is sent by `mailer.py`, configured with environment variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `MAIL_FROM` | sender address; always required |
+| `RESEND_API_KEY` | send through the Resend HTTP API (used on Render) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | send through SMTP instead; port 465 uses SSL, other ports STARTTLS (default 587) |
+
+If `MAIL_FROM` is missing, or neither `RESEND_API_KEY` nor `SMTP_HOST` is set,
+email is off: `register` signs the user in at once without confirmation, and
+`forgot-password` answers `503`.
+
 ## CORS note
 
-`flask-cors` is wide open (`CORS(app)`) for local development. Before
-deploying, restrict it, e.g.:
-
-```python
-CORS(app, origins=["https://yourdomain.com"])
-```
+The API accepts browser requests from `FRONTEND_URL` only. A hybrid mobile app
+whose web view has its own origin is added with `MOBILE_APP_ORIGINS`, a
+comma-separated list, e.g. `capacitor://localhost,http://localhost`. A native
+mobile app is not subject to CORS and needs no entry.
 
 ## Streaming (optional)
 

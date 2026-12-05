@@ -34,6 +34,24 @@ the backend.
 Group names, questions, answers and document contents are user data and are
 not translated.
 
+## Sign-in pages
+
+Sign-in is by email and password; the API is described in
+`backend/README.md` ("Accounts and sign-in").
+
+- `src/pages/Login.jsx` (`/login`) has three modes: sign in, create an
+  account, and "Forgot password?" (emails a reset link). It also has the
+  demo-user button, and offers to resend the confirmation link when sign-in
+  is refused because the address is not confirmed.
+- `src/pages/VerifyEmail.jsx` (`/verify-email?token=…`) is opened from the
+  confirmation email; it confirms the address and signs the user in.
+- `src/pages/ResetPassword.jsx` (`/reset-password?token=…`) is opened from
+  the reset email; it sets the new password and signs the user in.
+- `src/context/AuthContext.jsx` provides `useAuth()` with `user`, `login`,
+  `register`, `logout`, `demoLogin`, `verifyEmail`, `resendVerification`,
+  `forgotPassword` and `resetPassword`. The browser stays signed in through
+  the session cookie; the token in the sign-in response is for other clients.
+
 ## React Compiler
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
