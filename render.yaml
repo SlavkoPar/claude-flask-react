@@ -32,13 +32,19 @@ services:
       # Secrets — entered in the Render dashboard, never committed.
       - key: ANTHROPIC_API_KEY
         sync: false
-      # Email for account confirmation and password reset (backend/mailer.py).
-      # The free plan blocks outgoing SMTP, so email goes through an HTTP API.
-      # Without these two, accounts are created without confirmation and
+      # Email for account confirmation and password reset (backend/mailer.py),
+      # sent by SMTP. The free plan blocks outgoing SMTP: sending needs a paid
+      # instance. Without these, accounts are created without confirmation and
       # password reset is unavailable.
-      - key: MAIL_FROM # sender address, confirmed as a sender at brevo.com
+      - key: SMTP_HOST
         sync: false
-      - key: BREVO_API_KEY
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM # sender address
         sync: false
 
   # ── React static site ───────────────────────────────────────────────────

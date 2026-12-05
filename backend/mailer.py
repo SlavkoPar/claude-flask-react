@@ -1,29 +1,22 @@
-"""Sends the account emails (verify your address, reset your password).
+"""Sends the account emails (verify your address, reset your password) by SMTP.
 
-Configured through environment variables. The sender address is MAIL_FROM
-(SMTP_FROM is accepted as another name for it) and is needed in both cases:
+Configured through environment variables:
 
-  * BREVO_API_KEY               -> sent through the Brevo HTTP API (the sender
-    can be a single address confirmed at brevo.com, e.g. a Gmail address).
-  * RESEND_API_KEY              -> sent through the Resend HTTP API (the sender
-    must be on a domain verified at resend.com).
-  * SMTP_HOST (+ SMTP_PORT, SMTP_USER, SMTP_PASSWORD) -> sent through SMTP.
-    Port 465 uses SSL, any other port STARTTLS. Render's free plan blocks
-    outgoing SMTP, so there one of the HTTP APIs above is needed.
+  * SMTP_HOST, SMTP_PORT (default 587), SMTP_USER, SMTP_PASSWORD.
+    Port 465 uses SSL, any other port STARTTLS.
+  * SMTP_FROM: the sender address (MAIL_FROM is accepted as another name).
 
-When several are set, the first in this list is used.
+Without SMTP_HOST and a sender address, is_configured() is False and the app
+skips email verification and refuses password resets.
 
-With none set, is_configured() is False and the app skips email
-verification and refuses password resets.
+Render's free plan blocks outgoing SMTP (ports 25, 465, 587); sending from
+Render needs a paid instance.
 """
 import logging
 import os
 import smtplib
 import ssl
 from email.message import EmailMessage
-from email.utils import parseaddr
-
-import requests
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +28,7 @@ class MailError(Exception):
 
 
 def _sender():
-    return os.environ.get("MAIL_FROM") or os.environ.get("SMTP_FROM")
+    return os.environ.get("SMTP_FROM") or os.environ.get("MAIL_FROM")
 
 
 def _tls_context():
@@ -47,53 +40,15 @@ def _tls_context():
 
 
 def is_configured():
-    return bool(_sender()) and bool(
-        os.environ.get("BREVO_API_KEY") or os.environ.get("RESEND_API_KEY") or os.environ.get("SMTP_HOST")
-    )
+    return bool(_sender()) and bool(os.environ.get("SMTP_HOST"))
 
 
 def send(to, subject, body):
     """Send a plain-text email. Raises MailError if it could not be sent."""
-    sender = _sender()
     try:
-        if os.environ.get("BREVO_API_KEY"):
-            _send_brevo(sender, to, subject, body)
-        elif os.environ.get("RESEND_API_KEY"):
-            _send_resend(sender, to, subject, body)
-        else:
-            _send_smtp(sender, to, subject, body)
-    except MailError:
-        raise
+        _send_smtp(_sender(), to, subject, body)
     except Exception as e:
         raise MailError(f"{type(e).__name__}: {e}") from e
-
-
-def _send_brevo(sender, to, subject, body):
-    name, address = parseaddr(sender)  # accepts "Name <address>" or a bare address
-    r = requests.post(
-        "https://api.brevo.com/v3/smtp/email",
-        headers={"api-key": os.environ["BREVO_API_KEY"]},
-        json={
-            "sender": {"email": address, "name": name or "Knowledge"},
-            "to": [{"email": to}],
-            "subject": subject,
-            "textContent": body,
-        },
-        timeout=SEND_TIMEOUT,
-    )
-    if r.status_code >= 400:
-        raise MailError(f"Brevo answered {r.status_code}: {r.text[:300]}")
-
-
-def _send_resend(sender, to, subject, body):
-    r = requests.post(
-        "https://api.resend.com/emails",
-        headers={"Authorization": f"Bearer {os.environ['RESEND_API_KEY']}"},
-        json={"from": sender, "to": [to], "subject": subject, "text": body},
-        timeout=SEND_TIMEOUT,
-    )
-    if r.status_code >= 400:
-        raise MailError(f"Resend answered {r.status_code}: {r.text[:300]}")
 
 
 def _send_smtp(sender, to, subject, body):
