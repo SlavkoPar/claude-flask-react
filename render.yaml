@@ -38,6 +38,10 @@ services:
       # Secrets — entered in the Render dashboard, never committed.
       - key: ANTHROPIC_API_KEY
         sync: false
+      # Email addresses of the administrators, comma-separated; they see the
+      # Users page.
+      - key: ADMIN_EMAILS
+        sync: false
       # Email for account confirmation and password reset (backend/mailer.py),
       # sent by SMTP. The free plan blocks outgoing SMTP: sending needs a paid
       # instance. Without these, accounts are created without confirmation and

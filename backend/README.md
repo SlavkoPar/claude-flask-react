@@ -40,6 +40,7 @@ committed) and on Render from the service's environment.
 | `FLASK_ENV` | `production` on Render, which makes the session cookie work across the two `onrender.com` sites |
 | `DATABASE_URL` | PostgreSQL connection string; empty means the SQLite file `my.db` (see Database) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | email sending (see Sending email) |
+| `ADMIN_EMAILS` | email addresses of the administrators, comma-separated (see Administrators) |
 | `MOBILE_APP_ORIGINS` | extra browser origins allowed to call the API (see CORS note) |
 | `ANSWER_LANGUAGE` | language of Claude's answers when the client sends none; default Serbian (latinica) |
 
@@ -252,7 +253,7 @@ and return JSON.
 | `POST /api/auth/logout` | none | clears the session cookie |
 
 "Signs in" means the response is
-`{"user": {"id", "name", "email", "workspace"}, "token": "...", "token_expires_in": 2592000}`
+`{"user": {"id", "name", "email", "workspace", "is_admin"}, "token": "...", "token_expires_in": 2592000}`
 and the session cookie is set. `workspace` is
 `{"id", "name", "role": "owner" | "member"}`, or `null` for a user without one.
 
@@ -303,6 +304,31 @@ account).
 A workspace does not yet limit what its users see: groups, questions, answers
 and documents are still shared by all users of the app. Members cannot be
 added or removed after sign-up.
+
+### Administrators
+
+An administrator is an account whose email address is listed in the
+`ADMIN_EMAILS` setting (comma-separated, upper or lower case does not matter):
+
+```
+ADMIN_EMAILS=first@example.com,second@example.com
+```
+
+- Set it in `backend/.env` locally and in the service's environment on
+  Render; the API reads it at start, so restart (or redeploy) after a change.
+- The person creates the account in the normal way; nothing is stored in the
+  database, so removing the address from the setting removes the right.
+- The address must be confirmed. Where email is not set up (as on Render's
+  free plan) every new account counts as confirmed, so whoever first
+  registers with an address in `ADMIN_EMAILS` becomes an administrator:
+  create the administrator's account before sharing the app's address.
+- The sign-in response and `GET /api/auth/me` carry `"is_admin": true`.
+- `GET /api/admin/users` returns every account:
+  `[{"id", "name", "email", "email_verified", "created_at", "workspace":
+  {"name", "role"} | null}]`. Anyone else gets `403`.
+
+`POST /api/admin/clean_db` is not limited to administrators: it has no
+sign-in check at all.
 
 ### Signing in from another app (mobile)
 

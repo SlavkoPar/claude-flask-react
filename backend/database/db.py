@@ -437,6 +437,34 @@ def delete_user(user_id):
         conn.close()
 
 
+def list_users():
+    """Every account with its workspace, for the admin's Users page."""
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT u.id, u.name, u.email, u.email_verified, u.created_at, "
+        "ow.name AS owned_workspace, mw.name AS member_workspace "
+        "FROM users u "
+        "LEFT JOIN workspaces ow ON ow.owner_id = u.id "
+        "LEFT JOIN workspace_members m ON m.user_id = u.id "
+        "LEFT JOIN workspaces mw ON mw.id = m.workspace_id "
+        "ORDER BY u.id"
+    ).fetchall()
+    conn.close()
+    users = []
+    for r in rows:
+        workspace = None
+        if r["owned_workspace"]:
+            workspace = {"name": r["owned_workspace"], "role": "owner"}
+        elif r["member_workspace"]:
+            workspace = {"name": r["member_workspace"], "role": "member"}
+        users.append({
+            "id": r["id"], "name": r["name"], "email": r["email"],
+            "email_verified": bool(r["email_verified"]), "created_at": r["created_at"],
+            "workspace": workspace,
+        })
+    return users
+
+
 # ── Workspaces ────────────────────────────────────────────────────────────────
 # Emails are stored lower-cased (app.py normalizes them), so "=" compares them.
 

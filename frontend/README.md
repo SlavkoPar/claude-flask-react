@@ -26,6 +26,9 @@ before `yarn dev` or `yarn build`; the value is fixed into the built files.
   question's assigned answers are edited here.
 - **Answers** (`/answers`) and **Documents** (`/documents`): lists with add,
   edit and delete; documents are uploaded as PDF or text files.
+- **Users** (`/users`): the list of all accounts with their workspace, for
+  administrators only (`user.is_admin`; see "Administrators" in
+  `backend/README.md`). The menu entry is shown only to them.
 - **Search** (the magnifier in the header): opens the right-hand sidebar,
   where a typed question is first matched against the saved questions and
   their answers; only when there is no saved answer does Claude answer from

@@ -220,4 +220,14 @@ export default {
   'Claude used {tokens} tokens for this search': 'Claude je za ovu pretragu potrošio {tokens} tokena',
   'Ask Claude': 'Pitaj Claude-a',
   'Claude looks for the answer in the documents and saves it.': 'Claude traži odgovor u dokumentima i čuva ga.',
+  // Users page (admin)
+  'Users': 'Korisnici',
+  '{n} users': 'Korisnika: {n}',
+  'User name': 'Ime',
+  'Email confirmed': 'Email potvrđen',
+  'Created': 'Napravljen',
+  'Yes': 'Da',
+  'No': 'Ne',
+  'Failed to load users': 'Učitavanje korisnika nije uspelo',
+  'Only an administrator can see the users': 'Samo administrator može da vidi korisnike',
 }

@@ -20,6 +20,7 @@ export default function NavBar({ onToggleSidebar }) {
             <Nav.Link as={NavLink} to="/groups">{t('Questions')}</Nav.Link>
             {user && <Nav.Link as={NavLink} to="/answers">{t('Answers')}</Nav.Link>}
             {user && <Nav.Link as={NavLink} to="/documents">{t('Documents')}</Nav.Link>}
+            {user?.is_admin && <Nav.Link as={NavLink} to="/users">{t('Users')}</Nav.Link>}
           </Nav>
           <Nav className="align-items-center gap-2">
             <NavDropdown

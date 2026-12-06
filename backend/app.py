@@ -16,6 +16,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 from database.db import (
     get_db,
+    list_users,
     answer_question_with_claude,
     create_workspace,
     email_in_a_workspace,
@@ -114,6 +115,11 @@ app.config.update(
 # MOBILE_APP_ORIGINS (comma separated) for a hybrid mobile app whose web view
 # has its own origin, e.g. "capacitor://localhost,http://localhost". A native
 # mobile app is not subject to CORS and needs no entry here.
+# Admins are named by email address in the ADMIN_EMAILS setting (comma
+# separated), not in the database: an account with one of these addresses,
+# once the address is confirmed, may use the /api/admin/users route.
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+
 CORS_ORIGINS = [FRONTEND_URL] + [
     o.strip() for o in os.environ.get("MOBILE_APP_ORIGINS", "").split(",") if o.strip()
 ]
@@ -200,11 +206,16 @@ def _current_user_id():
     return session.get("user_id")
 
 
+def _is_admin(user):
+    return bool(user) and user["email"].lower() in ADMIN_EMAILS and bool(user["email_verified"])
+
+
 def _user_payload(user):
     """What clients get as "user"; "workspace" is None for a user without one."""
     return {
         "id": user["id"], "name": user["name"], "email": user["email"],
         "workspace": get_user_workspace(user["id"]),
+        "is_admin": _is_admin(user),
     }
 
 
@@ -371,6 +382,7 @@ def auth_verify_email():
     if not user["email_verified"]:
         set_email_verified(user["id"])
         _send_workspace_invitations(user, data.get("lang"))
+        user = get_user(user["id"])  # now confirmed (an admin address counts from here on)
     return _login_response(user)
 
 
@@ -439,7 +451,7 @@ def auth_me():
         return jsonify({"user": None}), 401
     conn = get_db()
     row = conn.execute(
-        "SELECT id, name, email FROM users WHERE id = ?", (user_id,)
+        "SELECT id, name, email, email_verified FROM users WHERE id = ?", (user_id,)
     ).fetchone()
     conn.close()
     if not row:
@@ -1070,6 +1082,17 @@ def questions_answer_not_fixed(question_id, answer_id):
 
 
 # ── Admin ─────────────────────────────────────────────────────────────────────
+
+@app.route("/api/admin/users")
+def admin_users():
+    """All accounts, for the users named in ADMIN_EMAILS."""
+    user_id = _current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    if not _is_admin(get_user(user_id)):
+        return jsonify({"error": "Only an administrator can see the users"}), 403
+    return jsonify(list_users())
+
 
 @app.route("/api/admin/clean_db", methods=["POST"])
 def admin_clean_db():

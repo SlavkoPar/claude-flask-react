@@ -221,4 +221,14 @@ export default {
   'Claude used {tokens} tokens for this search': 'Claude usó {tokens} tokens en esta búsqueda',
   'Ask Claude': 'Preguntar a Claude',
   'Claude looks for the answer in the documents and saves it.': 'Claude busca la respuesta en los documentos y la guarda.',
+  // Users page (admin)
+  'Users': 'Usuarios',
+  '{n} users': 'Usuarios: {n}',
+  'User name': 'Nombre',
+  'Email confirmed': 'Correo confirmado',
+  'Created': 'Creado',
+  'Yes': 'Sí',
+  'No': 'No',
+  'Failed to load users': 'No se pudieron cargar los usuarios',
+  'Only an administrator can see the users': 'Solo un administrador puede ver los usuarios',
 }
