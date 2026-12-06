@@ -133,7 +133,7 @@ with app.app_context():
         # A mistake in the seed file must not stop the server from starting.
         logger.error("groups were NOT loaded: %s", e)
     try:
-        seed_documents()  # loads SEED_DOCUMENT_FILES from database/import/; no-op once any document exists
+        seed_documents()  # loads the SEED_DOCUMENT_FILES from database/import/ that are not documents yet
     except Exception as e:
         logger.error("seed documents were NOT loaded: %s", e)
     # seed_questions()

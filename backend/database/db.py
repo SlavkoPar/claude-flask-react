@@ -850,7 +850,10 @@ SEED_DOCUMENT_FILES = ["Apples prune.txt", "Apples spray.txt", "Jabuke Orezivanj
 
 def seed_documents(filenames=SEED_DOCUMENT_FILES):
     """Loads the given files from database/import/ as documents of the demo
-    user, once (no-op if any document exists). Each goes into the group whose
+    user. A file is skipped when a document with that file name already
+    exists, so a file added to the list later is loaded at the next start
+    even though the table is no longer empty (and a seed document deleted in
+    the app comes back at the next start). Each goes into the group whose
     name matches its file name, else "Uncategorized". A missing or unreadable
     file is logged and skipped.
 
@@ -859,10 +862,14 @@ def seed_documents(filenames=SEED_DOCUMENT_FILES):
     _ensure_embeddings), so starting the server does not load the
     embedding model. Returns the ids of the documents created."""
     conn = get_db()
-    has_documents = conn.execute("SELECT id FROM documents LIMIT 1").fetchone()
+    existing = {
+        (row["pdf_filename"] or "").lower()
+        for row in conn.execute("SELECT pdf_filename FROM documents").fetchall()
+    }
     groups = [dict(row) for row in conn.execute("SELECT id, name FROM groups ORDER BY id")]
     conn.close()
-    if has_documents:
+    filenames = [f for f in filenames if f.lower() not in existing]
+    if not filenames:
         return []
 
     rows = []

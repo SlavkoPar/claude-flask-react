@@ -71,7 +71,12 @@ With an empty database the app creates:
 - the documents named in `SEED_DOCUMENT_FILES` in `database/db.py`, read
   from `database/import/`.
 
-Each step is skipped once its table has any row.
+The demo user and the groups are created only while their table is empty.
+The documents are checked one by one at every start: a file in
+`SEED_DOCUMENT_FILES` that is not a document yet (compared by file name) is
+loaded, so a file added to the list later also arrives in a database that
+already has documents. A seed document deleted in the app therefore comes
+back at the next start; remove it from the list to keep it out.
 
 ## Deploy on Render
 
