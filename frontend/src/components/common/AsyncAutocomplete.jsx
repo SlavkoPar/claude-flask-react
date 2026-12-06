@@ -39,6 +39,9 @@ export default function AsyncAutocomplete({
         .then(options => {
           latestOptionsRef.current = options
           onResults?.(options)
+          // Show exactly what the server returned for this query, not what
+          // earlier queries left behind.
+          tomRef.current?.clearOptions()
           callback(options)
         })
         .catch(() => callback())
@@ -48,6 +51,12 @@ export default function AsyncAutocomplete({
       valueField: 'id',
       labelField: 'label',
       searchField: 'label',
+      // The server already chose and ordered the matches (the question search
+      // is by meaning, so a match need not contain the typed words). Without
+      // these two settings Tom Select filters the list again by the typed
+      // text and hides such matches.
+      score: () => () => 1,
+      sortField: [{ field: '$order' }],
       maxItems: 1,
       persist: false,
       create: !requireSelection,

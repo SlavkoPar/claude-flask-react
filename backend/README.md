@@ -85,15 +85,58 @@ the PostgreSQL database (`claude-flask-react-db`), all in Frankfurt.
    values if email should be sent.
 3. Later pushes to `main` deploy automatically.
 
-Limits of the free plans:
+### Creating the PostgreSQL database on Render
+
+The database is created by Render, not with SQL; the app creates its tables
+at its first start.
+
+Through the Blueprint (the usual way):
+
+1. Push `render.yaml` to `main`.
+2. In the Render dashboard open Blueprints, select the Blueprint and click
+   Manual Sync.
+3. Approve the changes Render lists: the new database
+   `claude-flask-react-db` and the `DATABASE_URL` variable on the API.
+4. Wait until the database is Available and the API has redeployed.
+
+By hand, if the Blueprint is not used:
+
+1. New > Postgres; name `claude-flask-react-db`, region Frankfurt (the same
+   as the API), plan Free.
+2. When it is Available, copy its Internal Database URL.
+3. On the `claude-flask-react-api` service, under Environment, set
+   `DATABASE_URL` to that value and save.
+
+Use the internal URL: it works only between Render services in the same
+region and is faster than the external one.
+
+To check: sign in as the demo user and confirm the groups and seed documents
+are there, create a group, deploy the API again, and confirm the group is
+still there.
+
+### Limits of the free plans
 
 - The API sleeps after about 15 minutes without requests; the next request
   takes up to a minute.
 - The free PostgreSQL database is deleted 30 days after it is created unless
-  it is upgraded, and has no backups.
+  it is upgraded, has no backups, and only one is allowed per workspace.
 - Outgoing SMTP is blocked, so emails cannot be sent (see Sending email).
-- Memory is 512 MB. The embedding model used for search needs about that
-  much, so the first search after a start can fail with a 502.
+- Memory is 512 MB, which is too little for search (see below).
+
+### Known problem: search answers 502 on the free plan
+
+The first search (`/api/questions/search`, `/api/documents/search` and the
+other sidebar requests) loads the embedding model. With PyTorch that takes
+the process from about 80 MB to about 490 MB, the free instance has 512 MB,
+and Render stops the process; the browser sees `502 Bad Gateway`. Sign-in and
+the lists are not affected, because they do not load the model. Render shows
+"Ran out of memory" in the service's events when this is the cause.
+
+Two ways to fix it, neither done yet:
+
+- replace `sentence-transformers` (PyTorch) with `fastembed`, which runs the
+  same `all-MiniLM-L6-v2` model with far less memory;
+- move the API to a paid instance with more memory (which also allows SMTP).
 
 ## Database
 

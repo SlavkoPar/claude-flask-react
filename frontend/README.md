@@ -32,6 +32,30 @@ before `yarn dev` or `yarn build`; the value is fixed into the built files.
 
 Everything except Home and the sign-in pages needs a signed-in user.
 
+## Search sidebar
+
+`src/components/sidebar/SideBar.jsx`. What happens with the typed text:
+
+1. One second after typing stops, the text is sent to
+   `/api/questions/search` and the matching saved questions are listed under
+   the box. The match is by meaning, so a listed question need not contain
+   the typed words.
+2. Choosing a question shows its candidate answers one at a time, with
+   **Fixed** and **Not Fixed** buttons and the related document.
+3. If no saved question matches but a document does, the typed text is saved
+   as a new question (`/api/questions/from-filter`) and its answers are shown.
+4. **Ask** saves the text as a question exactly as typed
+   (`/api/questions/ask`) and looks for answers.
+5. If a question has no candidate answers, Claude answers from the
+   best-matching document (`/api/chat`).
+
+The search box is `src/components/common/AsyncAutocomplete.jsx` (Tom Select),
+also used for the "Filter by name" boxes on the Answers page and in the answer
+picker. It lists exactly what the server returned for the current text, in the
+server's order: Tom Select's own filtering by the typed text is switched off
+(`score`), because it would hide matches found by meaning, and the previous
+results are cleared on each new search.
+
 ## Language selection (Srpski / English / Español)
 
 The header has a language dropdown. The choice is stored in the browser
