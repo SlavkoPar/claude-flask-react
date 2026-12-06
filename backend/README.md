@@ -173,8 +173,8 @@ and return JSON.
 
 | Route | Body | Result |
 | --- | --- | --- |
-| `POST /api/auth/register` | `name`, `email`, `password` (8+ characters), `lang` | `201 {"verification_required": true, "email"}`; a confirmation link is emailed |
-| `POST /api/auth/verify-email` | `token` (from the emailed link) | confirms the address and signs in |
+| `POST /api/auth/register` | `name`, `email`, `password` (8+ characters), `lang`; optionally `workspace_name` and `members` (see Workspaces) | `201 {"verification_required": true, "email"}`; a confirmation link is emailed |
+| `POST /api/auth/verify-email` | `token` (from the emailed link), `lang` | confirms the address and signs in; emails the invitations to the workspace's members |
 | `POST /api/auth/resend-verification` | `email`, `lang` | `{"ok": true}`; sends the confirmation link again |
 | `POST /api/auth/login` | `email`, `password` | signs in; `403` with `verification_required` if the address is not confirmed |
 | `POST /api/auth/forgot-password` | `email`, `lang` | `{"ok": true}`; emails a reset link if the account exists |
@@ -184,8 +184,9 @@ and return JSON.
 | `POST /api/auth/logout` | none | clears the session cookie |
 
 "Signs in" means the response is
-`{"user": {"id", "name", "email"}, "token": "...", "token_expires_in": 2592000}`
-and the session cookie is set.
+`{"user": {"id", "name", "email", "workspace"}, "token": "...", "token_expires_in": 2592000}`
+and the session cookie is set. `workspace` is
+`{"id", "name", "role": "owner" | "member"}`, or `null` for a user without one.
 
 - The confirmation link is valid for 24 hours; the reset link for 1 hour and
   works once. Both open pages of the React app (`/verify-email`,
@@ -195,6 +196,45 @@ and the session cookie is set.
   user, count as confirmed.
 - `register`, `resend-verification` and `forgot-password` do not reveal
   whether an email address has an account.
+
+### Workspaces
+
+A user can create a workspace while signing up, and list its members:
+
+```
+POST /api/auth/register
+{"name": "...", "email": "...", "password": "...", "lang": "sr",
+ "workspace_name": "Voćari",
+ "members": [{"name": "Mika", "email": "mika@example.com"}]}
+```
+
+- The new user becomes the workspace's **owner**. Sign-up is the only place a
+  workspace is created, and a user owns at most one.
+- A **member** is a name and an email address (at most 20 per workspace). The
+  person joins when they create an account with that address; if they already
+  have an account, they are in the workspace at once.
+- **A member cannot create a workspace:** a sign-up that sends
+  `workspace_name` from an address listed as a member answers `403`
+  "A workspace member cannot create a workspace". Without `workspace_name`
+  the same sign-up succeeds and the user joins the workspace that lists them.
+- An address can be in one workspace only. Listing a member who is already in
+  another one (as member or owner) answers `409`; the response's `detail`
+  names the address. Other member errors (`400`): missing name, invalid
+  email, the same address twice.
+- When email is set up, each member without an account gets an invitation
+  with a link to the sign-in page, sent when the owner confirms their own
+  address. Without email nobody is notified; tell the members yourself.
+- `GET /api/workspace` returns the signed-in user's workspace:
+  `{"workspace": {"id", "name", "role", "owner": {"name", "email"},
+  "members": [{"name", "email", "joined"}]}}`, or `{"workspace": null}`.
+
+Tables: `workspaces` (`name`, `owner_id`) and `workspace_members`
+(`workspace_id`, `name`, `email`, `user_id`, empty until the member has an
+account).
+
+A workspace does not yet limit what its users see: groups, questions, answers
+and documents are still shared by all users of the app. Members cannot be
+added or removed after sign-up.
 
 ### Signing in from another app (mobile)
 

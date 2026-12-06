@@ -36,6 +36,15 @@ export default function NavBar({ onToggleSidebar }) {
             </NavDropdown>
             {user === undefined ? null : user ? (
               <NavDropdown title={user.name} align="end" id="user-menu">
+                {user.workspace && (
+                  <>
+                    <NavDropdown.Header>
+                      {t('Workspace')}: {user.workspace.name}
+                      {' '}({t(user.workspace.role === 'owner' ? 'owner' : 'member')})
+                    </NavDropdown.Header>
+                    <NavDropdown.Divider />
+                  </>
+                )}
                 <NavDropdown.Item onClick={toggleTheme}>
                   {theme === 'dark' ? t('Light theme') : t('Dark theme')}
                 </NavDropdown.Item>

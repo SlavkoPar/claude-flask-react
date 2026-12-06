@@ -90,6 +90,28 @@ def init_db():
     # verification was introduced (the default) count as verified; accounts
     # registered from now on are inserted with 0 until they confirm.
     _add_column(conn, "users", "email_verified INTEGER NOT NULL DEFAULT 1")
+    # A workspace is created by its owner at sign-up, together with the list
+    # of its members (name and email). A member row has no user until the
+    # person with that email creates an account (user_id is filled in then).
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS workspaces (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            owner_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
+            created_at TEXT DEFAULT (datetime('now'))
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS workspace_members (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            workspace_id INTEGER NOT NULL REFERENCES workspaces(id),
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            user_id INTEGER REFERENCES users(id),
+            created_at TEXT DEFAULT (datetime('now'))
+        )
+    """)
+    conn.commit()
     conn.close()
 
     conn = get_db()
@@ -399,10 +421,107 @@ def create_user(name, email, password_hash, email_verified=False):
 
 
 def delete_user(user_id):
+    """Removes an account that never got as far as signing in (its
+    confirmation email could not be sent), with the workspace it created. A
+    member's place in someone else's workspace stays, without the account."""
     conn = get_db()
-    conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    try:
+        workspace = conn.execute("SELECT id FROM workspaces WHERE owner_id = ?", (user_id,)).fetchone()
+        if workspace:
+            conn.execute("DELETE FROM workspace_members WHERE workspace_id = ?", (workspace["id"],))
+            conn.execute("DELETE FROM workspaces WHERE id = ?", (workspace["id"],))
+        conn.execute("UPDATE workspace_members SET user_id = NULL WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# ── Workspaces ────────────────────────────────────────────────────────────────
+# Emails are stored lower-cased (app.py normalizes them), so "=" compares them.
+
+def create_workspace(owner_id, name, members):
+    """members: [{"name", "email"}, ...]. A member who already has an account
+    is linked to it at once. Returns the workspace id."""
+    conn = get_db()
+    try:
+        workspace_id = conn.execute(
+            "INSERT INTO workspaces (name, owner_id) VALUES (?, ?)", (name, owner_id)
+        ).lastrowid
+        for member in members:
+            user = conn.execute("SELECT id FROM users WHERE lower(email) = ?", (member["email"],)).fetchone()
+            conn.execute(
+                "INSERT INTO workspace_members (workspace_id, name, email, user_id) VALUES (?, ?, ?, ?)",
+                (workspace_id, member["name"], member["email"], user["id"] if user else None),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return workspace_id
+
+
+def get_workspace_member_by_email(email):
+    conn = get_db()
+    row = conn.execute("SELECT * FROM workspace_members WHERE email = ?", (email,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def link_workspace_member(email, user_id):
+    """The person listed as a member now has an account."""
+    conn = get_db()
+    conn.execute("UPDATE workspace_members SET user_id = ? WHERE email = ?", (user_id, email))
     conn.commit()
     conn.close()
+
+
+def get_user_workspace(user_id):
+    """{"id", "name", "role": "owner" | "member"} of the user's workspace, or None."""
+    conn = get_db()
+    row = conn.execute("SELECT id, name FROM workspaces WHERE owner_id = ?", (user_id,)).fetchone()
+    role = "owner"
+    if not row:
+        row = conn.execute(
+            "SELECT w.id, w.name FROM workspaces w JOIN workspace_members m ON m.workspace_id = w.id "
+            "WHERE m.user_id = ?",
+            (user_id,),
+        ).fetchone()
+        role = "member"
+    conn.close()
+    return {"id": row["id"], "name": row["name"], "role": role} if row else None
+
+
+def get_workspace_members(workspace_id):
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT id, name, email, user_id FROM workspace_members WHERE workspace_id = ? ORDER BY id",
+        (workspace_id,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_workspace_owner(workspace_id):
+    conn = get_db()
+    row = conn.execute(
+        "SELECT u.id, u.name, u.email FROM users u JOIN workspaces w ON w.owner_id = u.id WHERE w.id = ?",
+        (workspace_id,),
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def email_in_a_workspace(email):
+    """True if the address is a member of a workspace, or its owner's."""
+    conn = get_db()
+    row = conn.execute("SELECT id FROM workspace_members WHERE email = ?", (email,)).fetchone()
+    if not row:
+        row = conn.execute(
+            "SELECT w.id FROM workspaces w JOIN users u ON u.id = w.owner_id WHERE lower(u.email) = ?",
+            (email,),
+        ).fetchone()
+    conn.close()
+    return bool(row)
 
 
 def set_email_verified(user_id):

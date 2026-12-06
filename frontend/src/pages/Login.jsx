@@ -6,6 +6,8 @@ import { useLang } from '../context/LanguageContext'
 
 // One page, three modes: 'login' (email and password), 'register' (create an
 // account; a confirmation link is emailed) and 'forgot' (email a reset link).
+// In 'register' the user may also create a workspace and list its members.
+// Someone listed as a member signs up without a workspace and joins that one.
 export default function Login() {
   const { t, lang } = useLang()
   const { user, login, register, demoLogin, resendVerification, forgotPassword } = useAuth()
@@ -14,7 +16,11 @@ export default function Login() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [withWorkspace, setWithWorkspace] = useState(false)
+  const [workspaceName, setWorkspaceName] = useState('')
+  const [members, setMembers] = useState([{ name: '', email: '' }])
   const [error, setError] = useState(null)
+  const [errorDetail, setErrorDetail] = useState(null) // the member address an error is about
   const [notice, setNotice] = useState(null) // { text, vars }
   const [unverified, setUnverified] = useState(false) // offer to resend the link
   const [busy, setBusy] = useState(false)
@@ -23,12 +29,14 @@ export default function Login() {
 
   const run = async action => {
     setError(null)
+    setErrorDetail(null)
     setNotice(null)
     setBusy(true)
     try {
       await action()
     } catch (err) {
       setError(err.message)
+      setErrorDetail(err.data?.detail || null)
       setUnverified(Boolean(err.data?.verification_required))
     } finally {
       setBusy(false)
@@ -42,7 +50,11 @@ export default function Login() {
     setUnverified(false)
     run(async () => {
       if (mode === 'register') {
-        const data = await register(name, email, password, lang)
+        // Rows left completely empty are not members.
+        const workspace = withWorkspace
+          ? { name: workspaceName, members: members.filter(m => m.name.trim() || m.email.trim()) }
+          : null
+        const data = await register(name, email, password, lang, workspace)
         if (data.verification_required) {
           sentNotice()
           setMode('login')
@@ -65,6 +77,9 @@ export default function Login() {
       sentNotice()
     })
 
+  const setMember = (i, field, value) =>
+    setMembers(list => list.map((m, j) => (j === i ? { ...m, [field]: value } : m)))
+
   const switchMode = next => {
     setMode(next)
     setError(null)
@@ -82,6 +97,7 @@ export default function Login() {
       {error && (
         <Alert variant="danger">
           {t(error)}
+          {errorDetail && `: ${errorDetail}`}
           {unverified && (
             <div>
               <Button variant="link" className="p-0" onClick={handleResend} disabled={busy}>
@@ -121,6 +137,63 @@ export default function Login() {
             />
             {mode === 'register' && <Form.Text>{t('At least 8 characters.')}</Form.Text>}
           </Form.Group>
+        )}
+        {mode === 'register' && (
+          <>
+            <Form.Check
+              className="mb-3"
+              id="login-with-workspace"
+              label={t('Create a workspace')}
+              checked={withWorkspace}
+              onChange={e => setWithWorkspace(e.target.checked)}
+            />
+            {withWorkspace && (
+              <>
+                <Form.Group className="mb-3" controlId="login-workspace-name">
+                  <Form.Label>{t('Workspace name')}</Form.Label>
+                  <Form.Control value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} required />
+                </Form.Group>
+                <Form.Label>{t('Workspace members')}</Form.Label>
+                {members.map((m, i) => (
+                  <div key={i} className="d-flex gap-2 mb-2">
+                    <Form.Control
+                      placeholder={t('Member name')}
+                      aria-label={t('Member name')}
+                      value={m.name}
+                      onChange={e => setMember(i, 'name', e.target.value)}
+                    />
+                    <Form.Control
+                      type="email"
+                      placeholder={t('Email')}
+                      aria-label={t('Email')}
+                      value={m.email}
+                      onChange={e => setMember(i, 'email', e.target.value)}
+                    />
+                    <Button
+                      variant="outline-secondary"
+                      aria-label={t('Remove member')}
+                      title={t('Remove member')}
+                      onClick={() => setMembers(list => list.filter((_, j) => j !== i))}
+                    >
+                      ×
+                    </Button>
+                  </div>
+                ))}
+                <div className="mb-3">
+                  <Button
+                    variant="outline-primary"
+                    size="sm"
+                    onClick={() => setMembers(list => [...list, { name: '', email: '' }])}
+                  >
+                    {t('Add member')}
+                  </Button>
+                  <Form.Text className="d-block">
+                    {t('Members join the workspace when they create an account with the email entered here.')}
+                  </Form.Text>
+                </div>
+              </>
+            )}
+          </>
         )}
         <Button type="submit" className="w-100" disabled={busy}>
           {t(submitLabel)}

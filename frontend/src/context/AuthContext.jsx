@@ -44,10 +44,16 @@ export function AuthProvider({ children }) {
 
   // Resolves to { verification_required: true } when a confirmation link was
   // emailed instead of signing in straight away.
-  const register = (name, email, password, lang) =>
-    signIn('/api/auth/register', { name, email, password, lang })
+  // workspace: { name, members: [{ name, email }] } when the new user creates
+  // a workspace, otherwise null.
+  const register = (name, email, password, lang, workspace) =>
+    signIn('/api/auth/register', {
+      name, email, password, lang,
+      ...(workspace ? { workspace_name: workspace.name, members: workspace.members } : {}),
+    })
 
-  const verifyEmail = token => signIn('/api/auth/verify-email', { token })
+  // lang: the language of the invitations sent to the workspace's members.
+  const verifyEmail = (token, lang) => signIn('/api/auth/verify-email', { token, lang })
   const resendVerification = (email, lang) => postAuth('/api/auth/resend-verification', { email, lang })
   const forgotPassword = (email, lang) => postAuth('/api/auth/forgot-password', { email, lang })
   const resetPassword = (token, password) => signIn('/api/auth/reset-password', { token, password })

@@ -7,7 +7,7 @@ import { useLang } from '../context/LanguageContext'
 // Target of the link in the confirmation email: /verify-email?token=…
 // Confirms the address, signs the user in and goes to the home page.
 export default function VerifyEmail() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const { verifyEmail } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -17,10 +17,10 @@ export default function VerifyEmail() {
   useEffect(() => {
     if (started.current) return
     started.current = true
-    verifyEmail(params.get('token') || '')
+    verifyEmail(params.get('token') || '', lang)
       .then(() => navigate('/', { replace: true }))
       .catch(err => setError(err.message))
-  }, [verifyEmail, params, navigate])
+  }, [verifyEmail, params, navigate, lang])
 
   return (
     <Container className="mt-5 text-center" style={{ maxWidth: 420 }}>

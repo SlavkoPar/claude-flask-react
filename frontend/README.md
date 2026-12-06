@@ -92,6 +92,14 @@ Sign-in is by email and password; the API is described in
   account, and "Forgot password?" (emails a reset link). It also has the
   demo-user button, and offers to resend the confirmation link when sign-in
   is refused because the address is not confirmed.
+- In "create an account" mode, ticking **Create a workspace** adds the
+  workspace name and a list of members (name and email, with "Add member"
+  and a remove button per row; empty rows are ignored). Someone who was
+  listed as a member signs up without ticking it and joins that workspace;
+  if they tick it, the API refuses ("A workspace member cannot create a
+  workspace"). The rules are in `backend/README.md` ("Workspaces").
+- The user menu in the header shows the workspace name and the user's role
+  (owner or member), from `user.workspace`.
 - `src/pages/VerifyEmail.jsx` (`/verify-email?token=…`) is opened from the
   confirmation email; it confirms the address and signs the user in.
 - `src/pages/ResetPassword.jsx` (`/reset-password?token=…`) is opened from

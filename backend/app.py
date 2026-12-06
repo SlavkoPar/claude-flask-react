@@ -16,6 +16,13 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 from database.db import (
     get_db,
+    create_workspace,
+    email_in_a_workspace,
+    get_user_workspace,
+    get_workspace_member_by_email,
+    get_workspace_members,
+    get_workspace_owner,
+    link_workspace_member,
     IntegrityError,
     init_db,
     seed_db,
@@ -192,10 +199,18 @@ def _current_user_id():
     return session.get("user_id")
 
 
+def _user_payload(user):
+    """What clients get as "user"; "workspace" is None for a user without one."""
+    return {
+        "id": user["id"], "name": user["name"], "email": user["email"],
+        "workspace": get_user_workspace(user["id"]),
+    }
+
+
 def _login_response(user, status=200):
     session["user_id"] = user["id"]
     return jsonify({
-        "user": {"id": user["id"], "name": user["name"], "email": user["email"]},
+        "user": _user_payload(user),
         "token": _issue_token(user),
         "token_expires_in": TOKEN_MAX_AGE,
     }), status
@@ -211,6 +226,86 @@ def _send_verification(user, lang):
                          f"{FRONTEND_URL}/verify-email?token={token}")
 
 
+EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
+MAX_WORKSPACE_MEMBERS = 20
+
+
+def _workspace_from_request(data, email):
+    """The workspace part of a sign-up request, checked.
+    Returns (workspace_name, members, error); error is a Flask response or
+    None. workspace_name is "" when the user is not creating a workspace."""
+    def fail(message, status=400, detail=None):
+        body = {"error": message}
+        if detail:
+            body["detail"] = detail  # the member address the message is about
+        return "", [], (jsonify(body), status)
+
+    workspace_name = (data.get("workspace_name") or "").strip()
+    raw_members = data.get("members") or []
+    if not isinstance(raw_members, list):
+        return fail("Members must be a list")
+    if not workspace_name:
+        if raw_members:
+            return fail("Workspace name is required")
+        return "", [], None
+    # The rule "a member cannot create a workspace": an address that someone
+    # listed as a member of their workspace joins that workspace at sign-up.
+    if get_workspace_member_by_email(email):
+        return fail("A workspace member cannot create a workspace", 403)
+    if len(raw_members) > MAX_WORKSPACE_MEMBERS:
+        return fail("Too many workspace members")
+    members, seen = [], {email}
+    for raw in raw_members:
+        raw = raw if isinstance(raw, dict) else {}
+        member_name = (raw.get("name") or "").strip()
+        member_email = (raw.get("email") or "").strip().lower()
+        if not member_name:
+            return fail("Member name is required", detail=member_email)
+        if not re.fullmatch(EMAIL_PATTERN, member_email):
+            return fail("Enter a valid email address for every member", detail=member_email or member_name)
+        if member_email in seen:
+            return fail("The same email address is entered twice", detail=member_email)
+        if email_in_a_workspace(member_email):
+            return fail("This member is already in another workspace", 409, member_email)
+        seen.add(member_email)
+        members.append({"name": member_name, "email": member_email})
+    return workspace_name, members, None
+
+
+def _send_workspace_invitations(owner, lang):
+    """Tells the members who have no account yet that they were added. Sent
+    once the owner's own address is confirmed; a failed send is only logged."""
+    workspace = get_user_workspace(owner["id"])
+    if not workspace or workspace["role"] != "owner" or not mailer.is_configured():
+        return
+    for member in get_workspace_members(workspace["id"]):
+        if member["user_id"]:
+            continue
+        try:
+            mailer.send_template("invite", lang, member["email"], member["name"], f"{FRONTEND_URL}/login",
+                                 owner=owner["name"], workspace=workspace["name"])
+        except mailer.MailError as e:
+            logger.error("workspace invitation to member %s failed: %s", member["id"], e)
+
+
+@app.route("/api/workspace")
+def workspace_get():
+    """The signed-in user's workspace with its owner and members."""
+    user_id = _current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    workspace = get_user_workspace(user_id)
+    if not workspace:
+        return jsonify({"workspace": None})
+    owner = get_workspace_owner(workspace["id"])
+    members = [
+        {"name": m["name"], "email": m["email"], "joined": m["user_id"] is not None}
+        for m in get_workspace_members(workspace["id"])
+    ]
+    return jsonify({"workspace": {**workspace, "owner": {"name": owner["name"], "email": owner["email"]},
+                                  "members": members}})
+
+
 @app.route("/api/auth/register", methods=["POST"])
 def auth_register():
     data = request.get_json(silent=True) or {}
@@ -219,17 +314,25 @@ def auth_register():
     password = data.get("password") or ""
     if not name:
         return jsonify({"error": "Name is required"}), 400
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    if not re.fullmatch(EMAIL_PATTERN, email):
         return jsonify({"error": "Enter a valid email address"}), 400
     if not _valid_password(password):
         return jsonify({"error": "Password must be at least 8 characters"}), 400
     if get_user_by_email(email):
         return jsonify({"error": "An account with this email already exists"}), 409
-    if not mailer.is_configured():
+    workspace_name, members, error = _workspace_from_request(data, email)
+    if error:
+        return error
+    verified = not mailer.is_configured()
+    user = get_user(create_user(name, email, generate_password_hash(password), verified))
+    if workspace_name:
+        create_workspace(user["id"], workspace_name, members)
+    else:
+        link_workspace_member(email, user["id"])  # joins the workspace that lists this address, if any
+    if verified:
         # No way to send the confirmation link: accept the address as it is.
         logger.warning("email sending is not configured: %s registered without verification", email)
-        return _login_response(get_user(create_user(name, email, generate_password_hash(password), True)), 201)
-    user = get_user(create_user(name, email, generate_password_hash(password)))
+        return _login_response(user, 201)
     try:
         _send_verification(user, data.get("lang"))
     except mailer.MailError as e:
@@ -264,7 +367,9 @@ def auth_verify_email():
         user = None
     if not user:
         return jsonify({"error": "This link is not valid or has expired"}), 400
-    set_email_verified(user["id"])
+    if not user["email_verified"]:
+        set_email_verified(user["id"])
+        _send_workspace_invitations(user, data.get("lang"))
     return _login_response(user)
 
 
@@ -338,7 +443,7 @@ def auth_me():
     conn.close()
     if not row:
         return jsonify({"user": None}), 401
-    return jsonify({"user": dict(row)})
+    return jsonify({"user": _user_payload(row)})
 
 
 @app.route("/api/auth/logout", methods=["POST"])

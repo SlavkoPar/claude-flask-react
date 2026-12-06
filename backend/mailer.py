@@ -104,9 +104,25 @@ TEXTS = {
                "{link}\n\nEl enlace es válido durante 1 hora y funciona una sola vez. Si "
                "no lo ha solicitado, ignore este mensaje; su contraseña no cambia.\n"),
     },
+    # Sent to the members a new workspace lists, who have no account yet.
+    "invite": {
+        "en": ("Knowledge: you were added to a workspace",
+               "Hello {name},\n\n{owner} added you to the workspace \"{workspace}\" in "
+               "Knowledge. To join, create an account with this email address:\n\n{link}\n\n"
+               "If you do not know {owner}, ignore this message.\n"),
+        "sr": ("Knowledge: dodati ste u radni prostor",
+               "Zdravo {name},\n\n{owner} vas je dodao/la u radni prostor \"{workspace}\" u "
+               "aplikaciji Knowledge. Da biste se pridružili, napravite nalog sa ovom email "
+               "adresom:\n\n{link}\n\nAko ne poznajete osobu {owner}, zanemarite ovu poruku.\n"),
+        "es": ("Knowledge: le han añadido a un espacio de trabajo",
+               "Hola {name}:\n\n{owner} le ha añadido al espacio de trabajo \"{workspace}\" en "
+               "Knowledge. Para unirse, cree una cuenta con esta dirección de correo:\n\n{link}\n\n"
+               "Si no conoce a {owner}, ignore este mensaje.\n"),
+    },
 }
 
 
-def send_template(kind, lang, to, name, link):
+def send_template(kind, lang, to, name, link, **more):
+    """more: the other placeholders of the text (the invitation's owner and workspace)."""
     subject, body = TEXTS[kind].get(lang) or TEXTS[kind]["sr"]
-    send(to, subject, body.format(name=name, link=link))
+    send(to, subject, body.format(name=name, link=link, **more))

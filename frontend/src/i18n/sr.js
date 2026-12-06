@@ -196,4 +196,23 @@ export default {
   'Could not read file as text': 'Fajl nije moguće pročitati kao tekst',
   'This PDF has no text layer, and Claude found no readable text in it':
     'Ovaj PDF nema tekstualni sloj, a ni Claude u njemu nije pronašao čitljiv tekst',
+  // Workspace (sign-up)
+  'Create a workspace': 'Napravi radni prostor',
+  'Workspace name': 'Naziv radnog prostora',
+  'Workspace members': 'Članovi radnog prostora',
+  'Member name': 'Ime člana',
+  'Add member': 'Dodaj člana',
+  'Remove member': 'Ukloni člana',
+  'Members join the workspace when they create an account with the email entered here.': 'Članovi se pridružuju radnom prostoru kada naprave nalog sa email adresom unetom ovde.',
+  'Workspace': 'Radni prostor',
+  'owner': 'vlasnik',
+  'member': 'član',
+  'Workspace name is required': 'Naziv radnog prostora je obavezan',
+  'A workspace member cannot create a workspace': 'Član radnog prostora ne može da napravi radni prostor',
+  'Too many workspace members': 'Previše članova radnog prostora',
+  'Member name is required': 'Ime člana je obavezno',
+  'Enter a valid email address for every member': 'Unesite ispravnu email adresu za svakog člana',
+  'The same email address is entered twice': 'Ista email adresa je uneta dva puta',
+  'This member is already in another workspace': 'Ovaj član je već u drugom radnom prostoru',
+  'Members must be a list': 'Članovi moraju biti lista',
 }

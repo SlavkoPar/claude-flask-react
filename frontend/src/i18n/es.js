@@ -197,4 +197,23 @@ export default {
   'Could not read file as text': 'No se pudo leer el archivo como texto',
   'This PDF has no text layer, and Claude found no readable text in it':
     'Este PDF no tiene capa de texto y Claude tampoco encontró texto legible en él',
+  // Workspace (sign-up)
+  'Create a workspace': 'Crear un espacio de trabajo',
+  'Workspace name': 'Nombre del espacio de trabajo',
+  'Workspace members': 'Miembros del espacio de trabajo',
+  'Member name': 'Nombre del miembro',
+  'Add member': 'Añadir miembro',
+  'Remove member': 'Quitar miembro',
+  'Members join the workspace when they create an account with the email entered here.': 'Los miembros se unen al espacio de trabajo cuando crean una cuenta con el correo introducido aquí.',
+  'Workspace': 'Espacio de trabajo',
+  'owner': 'propietario',
+  'member': 'miembro',
+  'Workspace name is required': 'El nombre del espacio de trabajo es obligatorio',
+  'A workspace member cannot create a workspace': 'Un miembro de un espacio de trabajo no puede crear otro',
+  'Too many workspace members': 'Demasiados miembros en el espacio de trabajo',
+  'Member name is required': 'El nombre del miembro es obligatorio',
+  'Enter a valid email address for every member': 'Introduzca un correo electrónico válido para cada miembro',
+  'The same email address is entered twice': 'El mismo correo electrónico está introducido dos veces',
+  'This member is already in another workspace': 'Este miembro ya está en otro espacio de trabajo',
+  'Members must be a list': 'Los miembros deben ser una lista',
 }
