@@ -2,6 +2,7 @@ import base64
 import io
 import logging
 import os
+import threading
 from typing import Optional
 
 import anthropic
@@ -45,6 +46,45 @@ ANSWER_LANGUAGES = {
     "en": "English",
     "es": "Spanish",
 }
+
+
+# ── What a request cost ───────────────────────────────────────────────────────
+# Anthropic's list prices in USD per million tokens (input, output), as of
+# November 2026: https://www.anthropic.com/pricing. Update them when the
+# prices or MODEL change; a model missing here is reported without a cost.
+PRICES_PER_MILLION_TOKENS = {
+    "claude-fable-5-2": (8.00, 40.00),
+    "claude-fable-5-1": (10.00, 50.00),
+    "claude-opus-5-5": (4.00, 20.00),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
+
+_meter = threading.local()  # tokens used by the Claude calls of the current request
+
+
+def reset_usage() -> None:
+    """Call at the start of a request whose cost is reported to the client."""
+    _meter.input_tokens = 0
+    _meter.output_tokens = 0
+
+
+def _record_usage(usage) -> None:
+    _meter.input_tokens = getattr(_meter, "input_tokens", 0) + (usage.input_tokens or 0)
+    _meter.output_tokens = getattr(_meter, "output_tokens", 0) + (usage.output_tokens or 0)
+
+
+def usage_summary() -> dict:
+    """Tokens used by the Claude calls since reset_usage(), and their price.
+    cost_usd is None when the model's price is not in the table above."""
+    input_tokens = getattr(_meter, "input_tokens", 0)
+    output_tokens = getattr(_meter, "output_tokens", 0)
+    model = _model_name()
+    price = PRICES_PER_MILLION_TOKENS.get(model)
+    cost = None
+    if price:
+        cost = round((input_tokens * price[0] + output_tokens * price[1]) / 1_000_000, 6)
+    return {"model": model, "input_tokens": input_tokens, "output_tokens": output_tokens, "cost_usd": cost}
 
 
 def _language_instruction(lang: Optional[str] = None) -> str:
@@ -134,6 +174,7 @@ def extract_filter_matches(
         )
     except Exception as e:
         raise _wrap_anthropic_error(e) from e
+    _record_usage(response.usage)
 
     if response.stop_reason != "end_turn" or response.parsed_output is None:
         raise ExtractionError(f"unusable response, stop_reason={response.stop_reason!r}")
@@ -145,6 +186,71 @@ def extract_filter_matches(
         response.usage.input_tokens, response.usage.output_tokens,
     )
     return response.parsed_output.extractions
+
+
+class DocumentAnswer(BaseModel):
+    found: bool = Field(description="True only if one of the given documents "
+        "contains the information that answers the question.")
+    document_id: Optional[int] = Field(None, description="Id of the document "
+        "the answer was taken from. Required when found is true, otherwise null.")
+    answer_short: Optional[str] = Field(None, description="The answer in one "
+        "line, 80 characters or fewer. Required when found is true, otherwise null.")
+    answer: str = Field(description="The full answer to show the user, as "
+        "plain text without Markdown.")
+
+
+def answer_from_documents(
+    question: str, documents: list[dict], lang: Optional[str] = None
+) -> DocumentAnswer:
+    """documents: [{"id", "description", "text"}, ...], possibly empty.
+    Answers the question from them, or, when none has the answer, from
+    general knowledge with found=false. Raises ExtractionError on any
+    API/parsing failure."""
+    doc_blocks = "\n\n".join(
+        f"--- Document id={d['id']} ---\n"
+        f"Description: {d['description'] or '(none)'}\n"
+        f"Content:\n{d['text'][:MAX_DOCUMENT_CHARS]}"
+        for d in documents
+    ) or "(no documents)"
+    prompt = (
+        "A user of a company knowledge base asked this question:\n"
+        f"  {question!r}\n\n"
+        "Below are the company's documents that a vector search judged closest "
+        "to it; some or all may be about something else.\n\n"
+        "If one of them contains the answer, set found=true, give that "
+        "document's id, and write the answer using only what the document "
+        "says: complete enough to act on, and short. This answer is saved in "
+        "the knowledge base and shown to later users who ask the same thing, "
+        "so write it to stand on its own, without mentioning the document or "
+        "this request.\n\n"
+        "If none of them contains the answer, set found=false and "
+        "document_id=null, say in the first sentence that the company's "
+        "documents do not cover this, and then answer briefly from general "
+        "knowledge if you can.\n\n"
+        "Write plain text: no Markdown headings, tables or bold; short "
+        "paragraphs, and lines starting with a dash for a list.\n\n"
+        f"{doc_blocks}"
+    )
+    try:
+        response = _get_client().messages.parse(
+            model=_model_name(),
+            max_tokens=4096,
+            system=_language_instruction(lang),
+            messages=[{"role": "user", "content": prompt}],
+            output_format=DocumentAnswer,
+        )
+    except Exception as e:
+        raise _wrap_anthropic_error(e) from e
+    _record_usage(response.usage)
+    if response.stop_reason != "end_turn" or response.parsed_output is None:
+        raise ExtractionError(f"unusable response, stop_reason={response.stop_reason!r}")
+    logger.info(
+        "claude_client/answer_from_documents question=%r documents=%d -> found=%s "
+        "input_tokens=%s output_tokens=%s",
+        question, len(documents), response.parsed_output.found,
+        response.usage.input_tokens, response.usage.output_tokens,
+    )
+    return response.parsed_output
 
 
 FILES_API_BETA = "files-api-2025-04-14"
@@ -240,6 +346,7 @@ def transcribe_pdf(data: bytes) -> list[str]:
         )
     except Exception as e:
         raise _wrap_anthropic_error(e) from e
+    _record_usage(response.usage)
     text = "".join(block.text for block in response.content if block.type == "text")
     logger.info(
         "claude_client/transcribe_pdf bytes=%d -> %d chars stop_reason=%s input_tokens=%s output_tokens=%s",
@@ -309,4 +416,5 @@ def chat_reply(messages: list[dict], file_ids: Optional[list[str]] = None, lang:
         )
     except Exception as e:
         raise _wrap_anthropic_error(e) from e
+    _record_usage(response.usage)
     return "".join(block.text for block in response.content if block.type == "text")

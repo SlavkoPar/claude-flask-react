@@ -15,8 +15,12 @@ from huggingface_hub import set_client_factory
 if not os.environ.get("RENDER"):
     set_client_factory(lambda: httpx.Client(follow_redirects=True, timeout=None, verify=False))
 
-EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
-EMBEDDING_DIM = 384  # all-MiniLM-L6-v2 output size
+# Multilingual (50+ languages, Serbian included): a question matches text of
+# the same meaning in another language. It reads the first 128 tokens of a text.
+# Changing the model changes the vectors, so the index files carry its name
+# (see _index_path) and are rebuilt from the database rows on the first search.
+EMBEDDING_MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
+EMBEDDING_DIM = 384  # output size of this model
 
 _model = None
 _indexes = {}  # namespace -> faiss index, one per embedded table (documents, answers, ...)
@@ -24,7 +28,7 @@ _lock = threading.Lock()
 
 
 def _index_path(namespace):
-    return os.path.join(os.path.dirname(__file__), f"faiss_{namespace}.index")
+    return os.path.join(os.path.dirname(__file__), f"faiss_{namespace}.{EMBEDDING_MODEL_NAME}.index")
 
 
 def _get_model():

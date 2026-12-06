@@ -215,4 +215,9 @@ export default {
   'The same email address is entered twice': 'Ista email adresa je uneta dva puta',
   'This member is already in another workspace': 'Ovaj član je već u drugom radnom prostoru',
   'Members must be a list': 'Članovi moraju biti lista',
+  // Search sidebar: cost of the Claude calls
+  'Claude cost of this search: ${usd} ({tokens} tokens)': 'Claude je ovu pretragu naplatio: ${usd} ({tokens} tokena)',
+  'Claude used {tokens} tokens for this search': 'Claude je za ovu pretragu potrošio {tokens} tokena',
+  'Ask Claude': 'Pitaj Claude-a',
+  'Claude looks for the answer in the documents and saves it.': 'Claude traži odgovor u dokumentima i čuva ga.',
 }

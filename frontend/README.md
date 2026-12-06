@@ -27,8 +27,9 @@ before `yarn dev` or `yarn build`; the value is fixed into the built files.
 - **Answers** (`/answers`) and **Documents** (`/documents`): lists with add,
   edit and delete; documents are uploaded as PDF or text files.
 - **Search** (the magnifier in the header): opens the right-hand sidebar,
-  where a typed question is matched against saved questions and documents,
-  and Claude answers from the matching document.
+  where a typed question is first matched against the saved questions and
+  their answers; only when there is no saved answer does Claude answer from
+  the documents, and that answer is saved (see Search sidebar).
 
 Everything except Home and the sign-in pages needs a signed-in user.
 
@@ -41,13 +42,22 @@ Everything except Home and the sign-in pages needs a signed-in user.
    the box. The match is by meaning, so a listed question need not contain
    the typed words.
 2. Choosing a question shows its candidate answers one at a time, with
-   **Fixed** and **Not Fixed** buttons and the related document.
+   **Fixed** and **Not Fixed** buttons and the related document. **Ask
+   Claude** next to them is for when none of the offered answers fits (it
+   does step 5).
 3. If no saved question matches but a document does, the typed text is saved
    as a new question (`/api/questions/from-filter`) and its answers are shown.
 4. **Ask** saves the text as a question exactly as typed
    (`/api/questions/ask`) and looks for answers.
-5. If a question has no candidate answers, Claude answers from the
-   best-matching document (`/api/chat`).
+5. If a question has no candidate answers, Claude answers it from the
+   closest documents (`/api/questions/<id>/claude-answer`). An answer found
+   in a document is saved, so it is then shown like any saved answer and the
+   same question costs nothing the next time. An answer from Claude's general
+   knowledge is shown as "Claude's answer" and not saved.
+
+Under the box the sidebar shows what the Claude calls of the current search
+cost, in dollars and tokens, summed from the `usage` the API returns for
+steps 3 and 5. Nothing is shown when Claude was not called.
 
 The search box is `src/components/common/AsyncAutocomplete.jsx` (Tom Select),
 also used for the "Filter by name" boxes on the Answers page and in the answer
@@ -73,7 +83,7 @@ The header has a language dropdown. The choice is stored in the browser
   that use a symbolic key (`home.1` … `home.5`).
 - Error messages are translated where they are displayed, with `t(error)`.
 - The sidebar sends the selected language (`lang: 'sr' | 'en' | 'es'`) to
-  `/api/chat` and `/api/questions/from-filter`, and Claude answers in that
+  `/api/questions/<id>/claude-answer` and `/api/questions/from-filter`, and Claude answers in that
   language (`ANSWER_LANGUAGES` in `backend/database/claude_client.py`).
 
 To add a language: create `src/i18n/<code>.js`, register it in `DICTIONARIES`
@@ -111,7 +121,8 @@ Sign-in is by email and password; the API is described in
 
 ### Emails
 
-The confirmation and reset emails are sent by the backend over SMTP
+The confirmation and reset emails, and the invitations to a new workspace's
+members, are sent by the backend over SMTP
 (`backend/mailer.py`; settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
 `SMTP_PASSWORD`, `SMTP_FROM` in `backend/.env`). They are written in the
 language selected in the header, which the pages send as `lang`.

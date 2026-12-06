@@ -16,6 +16,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 from database.db import (
     get_db,
+    answer_question_with_claude,
     create_workspace,
     email_in_a_workspace,
     get_user_workspace,
@@ -990,6 +991,8 @@ def questions_create_from_filter():
     text = (data.get("text") or "").strip()
     if not text:
         return jsonify({"error": "Text is required"}), 400
+    # "usage" in the answer: what the Claude call of this request cost.
+    claude_client.reset_usage()
     try:
         question = create_question_from_filter(user_id, text, data.get("lang"))
     except claude_client.InsufficientCreditsError as e:
@@ -1000,9 +1003,33 @@ def questions_create_from_filter():
         return jsonify({"error": str(e)}), 500
     if not question:
         logger.info("questions/from-filter text=%r -> no matching document content", text)
-        return jsonify({"error": "Filter text was not found verbatim in any matched document"}), 404
+        return jsonify({"error": "Filter text was not found verbatim in any matched document",
+                        "usage": claude_client.usage_summary()}), 404
     logger.info("questions/from-filter text=%r -> question id=%s %r", text, question["id"], question["text"])
-    return jsonify(question), 201
+    return jsonify({**question, "usage": claude_client.usage_summary()}), 201
+
+
+@app.route("/api/questions/<int:question_id>/claude-answer", methods=["POST"])
+def questions_claude_answer(question_id):
+    """For a question without a saved answer: Claude answers it from the
+    closest documents. An answer found in a document is saved and assigned to
+    the question ("saved": true), so the same question is free the next time."""
+    user_id = _current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    data = request.get_json(silent=True) or {}
+    claude_client.reset_usage()
+    try:
+        result = answer_question_with_claude(user_id, question_id, data.get("lang"))
+    except claude_client.InsufficientCreditsError as e:
+        logger.warning("questions/%s/claude-answer: Anthropic account out of credits: %s", question_id, e)
+        return jsonify({"error": str(e)}), 402
+    except claude_client.ExtractionError as e:
+        logger.warning("questions/%s/claude-answer failed: %s", question_id, e)
+        return jsonify({"error": str(e)}), 500
+    if result is None:
+        return jsonify({"error": "Question not found"}), 404
+    return jsonify({**result, "usage": claude_client.usage_summary()})
 
 
 @app.route("/api/questions/<int:question_id>/candidate-answers")
@@ -1090,9 +1117,10 @@ def chat():
                     set_document_claude_file_id(document_id, file_id)
                     file_ids.append(file_id)
 
+    claude_client.reset_usage()
     try:
         reply = claude_client.chat_reply(messages, file_ids, data.get("lang"))
-        return jsonify({"reply": reply})
+        return jsonify({"reply": reply, "usage": claude_client.usage_summary()})
     except claude_client.InsufficientCreditsError as e:
         logger.warning("chat: Anthropic account out of credits: %s", e)
         return jsonify({"error": str(e)}), 402

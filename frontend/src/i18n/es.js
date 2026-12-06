@@ -216,4 +216,9 @@ export default {
   'The same email address is entered twice': 'El mismo correo electrónico está introducido dos veces',
   'This member is already in another workspace': 'Este miembro ya está en otro espacio de trabajo',
   'Members must be a list': 'Los miembros deben ser una lista',
+  // Search sidebar: cost of the Claude calls
+  'Claude cost of this search: ${usd} ({tokens} tokens)': 'Coste de Claude para esta búsqueda: ${usd} ({tokens} tokens)',
+  'Claude used {tokens} tokens for this search': 'Claude usó {tokens} tokens en esta búsqueda',
+  'Ask Claude': 'Preguntar a Claude',
+  'Claude looks for the answer in the documents and saves it.': 'Claude busca la respuesta en los documentos y la guarda.',
 }

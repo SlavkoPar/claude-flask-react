@@ -28,7 +28,8 @@ async function createQuestionFromFilter(text, lang) {
     body: JSON.stringify({ text, lang }),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || 'Failed to save question')
+  // A refused request may still have paid for a Claude call: keep its usage.
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Failed to save question'), { usage: data.usage })
   return data
 }
 
@@ -44,16 +45,18 @@ async function askQuestion(text) {
   return data
 }
 
-async function askChat(message, documentId, lang) {
-  const res = await fetch(`${SERVER_URL}/api/chat`, {
+// Claude answers a question that has no saved answer, from the closest
+// documents. Resolves to { reply, saved, usage }; saved = the answer was found
+// in a document and is now a saved answer of the question.
+async function askClaude(questionId, lang) {
+  const res = await fetch(`${SERVER_URL}/api/questions/${questionId}/claude-answer`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'user', content: message }], document_id: documentId, lang }),
+    body: JSON.stringify({ lang }),
   })
   if (!res.ok) throw new Error('Failed to get a chat answer')
-  const data = await res.json()
-  return data.reply
+  return res.json()
 }
 
 async function fetchCandidateAnswers(questionId) {
@@ -95,21 +98,46 @@ export default function SideBar({ open, onClose }) {
   const typedRef = useRef('')
   const [typed, setTyped] = useState('')
   const [asking, setAsking] = useState(false)
+  // What the Claude calls of the current search cost: { usd, tokens, priced }.
+  // null until Claude has been called (a search answered from saved
+  // questions and answers costs nothing).
+  const [cost, setCost] = useState(null)
 
-  // Last resort when the structured Q&A search comes up empty: ask Claude
-  // directly (grounded on the matched document's PDF via /api/chat when one
-  // is known) instead of just showing "No matching answers found."
-  const tryChatFallback = (message, documentId) => {
+  // usage: { input_tokens, output_tokens, cost_usd } from the API.
+  const addCost = usage => {
+    if (!usage) return
+    setCost(c => ({
+      usd: (c?.usd || 0) + (usage.cost_usd || 0),
+      tokens: (c?.tokens || 0) + usage.input_tokens + usage.output_tokens,
+      priced: (c?.priced ?? true) && usage.cost_usd != null,
+    }))
+  }
+
+  // A question with no candidate answers: ask Claude. An answer it finds in
+  // a document is saved on the server, so the candidates are loaded again and
+  // it is shown like any saved answer (and is free the next time). An answer
+  // from Claude's general knowledge is only displayed.
+  const askClaudeFor = questionId => {
     setChatReply(null)
     setChatLoading(true)
-    askChat(message, documentId, langRef.current)
-      .then(setChatReply)
+    askClaude(questionId, langRef.current)
+      .then(async data => {
+        addCost(data.usage)
+        const saved = data.saved ? await fetchCandidateAnswers(questionId) : []
+        const at = saved.findIndex(a => a.id === data.answer_id)
+        if (at >= 0) {
+          setCandidates(saved)
+          setIndex(at)
+          setResolved(false)
+        } else setChatReply(data.reply)
+      })
       .catch(() => setChatReply(null))
       .finally(() => setChatLoading(false))
   }
 
   const handleSelectQuestion = option => {
     if (!option) return
+    setCost(null)
     setQuestion(option)
     setIndex(0)
     setChatReply(null)
@@ -117,13 +145,7 @@ export default function SideBar({ open, onClose }) {
     fetchCandidateAnswers(option.id)
       .then(result => {
         setCandidates(result)
-        if (result.length === 0) {
-          // Ground the chat fallback on a matching document's PDF (via the
-          // Files API) when one exists, same as the from-filter path below.
-          searchDocuments(option.label)
-            .then(docs => tryChatFallback(option.label, docs[0]?.id ?? null))
-            .catch(() => tryChatFallback(option.label, null))
-        }
+        if (result.length === 0) askClaudeFor(option.id)
       })
       .catch(e => setError(e.message))
   }
@@ -137,19 +159,23 @@ export default function SideBar({ open, onClose }) {
     searchDocuments(filter)
       .then(docs => {
         if (docs.length === 0) return
-        const documentId = docs[0].id
+        setCost(null)
         return createQuestionFromFilter(filter, langRef.current).then(newQuestion => {
+          addCost(newQuestion.usage)
           setQuestion({ id: newQuestion.id, label: newQuestion.text })
           setIndex(0)
           setChatReply(null)
           setResolved(false)
           return fetchCandidateAnswers(newQuestion.id).then(result => {
             setCandidates(result)
-            if (result.length === 0) tryChatFallback(filter, documentId)
+            if (result.length === 0) askClaudeFor(newQuestion.id)
           })
         })
       })
-      .catch(e => setError(e.message))
+      .catch(e => {
+        addCost(e.usage)
+        setError(e.message)
+      })
   }
 
   // Explicit "Ask": always saves the question as typed (the automatic path
@@ -222,19 +248,29 @@ export default function SideBar({ open, onClose }) {
           </div>
         )}
 
+        {cost && (
+          <div className="text-muted small mb-2">
+            {cost.priced
+              ? t('Claude cost of this search: ${usd} ({tokens} tokens)', {
+                  usd: cost.usd.toFixed(4),
+                  tokens: cost.tokens,
+                })
+              : t('Claude used {tokens} tokens for this search', { tokens: cost.tokens })}
+          </div>
+        )}
+
+        {question && chatLoading && <div className="text-muted small mb-2">{t('Asking Claude…')}</div>}
+        {question && !chatLoading && chatReply && (
+          <div className="sidebar-answer-card mb-2">
+            <div className="text-muted small mb-1">{t("Claude's answer")}</div>
+            <div className="small">{withLineBreaks(chatReply)}</div>
+          </div>
+        )}
+
         {!question ? (
           <div className="text-muted small">{t('Select a question above.')}</div>
         ) : candidates.length === 0 ? (
-          chatLoading ? (
-            <div className="text-muted small">{t('Asking Claude…')}</div>
-          ) : chatReply ? (
-            <div className="sidebar-answer-card">
-              <div className="text-muted small mb-1">{t("Claude's answer")}</div>
-              <div className="small">{withLineBreaks(chatReply)}</div>
-            </div>
-          ) : (
-            <div className="text-muted small">{t('No matching answers found.')}</div>
-          )
+          !chatLoading && !chatReply && <div className="text-muted small">{t('No matching answers found.')}</div>
         ) : (
           <div className="sidebar-answer-card">
             <div className="text-muted small mb-1">
@@ -250,6 +286,17 @@ export default function SideBar({ open, onClose }) {
               <div className="d-flex gap-2">
                 <Button variant="success" size="sm" onClick={handleFixed}>{t('Fixed')}</Button>
                 <Button variant="outline-danger" size="sm" onClick={handleNotFixed}>{t('Not Fixed')}</Button>
+                {/* When none of the offered answers fits: Claude reads the documents. */}
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  className="ms-auto"
+                  onClick={() => askClaudeFor(question.id)}
+                  disabled={chatLoading}
+                  title={t('Claude looks for the answer in the documents and saves it.')}
+                >
+                  {t('Ask Claude')}
+                </Button>
               </div>
             )}
             {current.related_documents?.length > 0 && (

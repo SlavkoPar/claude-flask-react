@@ -934,10 +934,15 @@ def delete_answer(answer_id):
 
 # ── Documents ─────────────────────────────────────────────────────────────────
 
-# Same cutoff as QUESTION_MATCH_MAX_DISTANCE (same embedding model/space) — without
-# it, FAISS always returns its k nearest vectors even when none are a real match,
-# surfacing unrelated documents for queries the index has nothing relevant for.
+# Without a cutoff FAISS always returns its k nearest vectors even when none is
+# a real match, surfacing unrelated documents for queries the index has nothing
+# relevant for. The distance is squared L2 between normalized vectors (0 = same
+# meaning, 2 = unrelated). Measured with paraphrase-multilingual-MiniLM-L12-v2:
+# a document on the query's subject is at 0.5-1.05 (the far end across
+# languages), an unrelated one at 1.6 or more. Measure again after changing
+# the embedding model.
 DOCUMENT_MATCH_MAX_DISTANCE = 1.1
+ANSWER_MATCH_MAX_DISTANCE = 1.1  # a saved answer offered for a question it is not assigned to
 
 
 def _document_embedding_text(description, content):
@@ -1125,6 +1130,59 @@ def _documents_matching_filter(filter_text, k=5):
     results.sort(key=lambda r: r["created_at"])
     logger.info("documents/matching-filter filter=%r -> %d match(es)", filter_text, len(results))
     return results
+
+
+def documents_for_question(text, k=3):
+    """The documents closest to a question, nearest first, with their full
+    text: what Claude reads to answer it (see answer_question_with_claude).
+    Several, because the nearest one is not always the one with the answer."""
+    _ensure_embeddings("documents")
+    matches = vector_store.search("documents", text, k=k, max_distance=DOCUMENT_MATCH_MAX_DISTANCE)
+    if not matches:
+        return []
+    conn = get_db()
+    placeholders = ",".join("?" for _ in matches)
+    rows = conn.execute(
+        f"SELECT id, description, content FROM documents WHERE id IN ({placeholders})",
+        [m["id"] for m in matches],
+    ).fetchall()
+    conn.close()
+    by_id = {r["id"]: r for r in rows}
+    return [
+        {"id": m["id"], "description": by_id[m["id"]]["description"],
+         "text": _document_full_text(by_id[m["id"]]["content"])}
+        for m in matches if m["id"] in by_id
+    ]
+
+
+def answer_question_with_claude(user_id, question_id, lang=None):
+    """For a question with no saved answer: Claude answers it from the
+    closest documents. An answer found in a document is saved and assigned to
+    the question, so the next time it is a normal candidate answer and costs
+    nothing. An answer from Claude's general knowledge (no document has it)
+    is returned but not saved. Returns {"reply", "saved", "answer_id",
+    "document_id"}, or None if the question does not exist. Raises
+    claude_client.ExtractionError if the Claude call fails."""
+    question = get_question(question_id)
+    if not question:
+        return None
+    documents = documents_for_question(question["text"])
+    result = claude_client.answer_from_documents(question["text"], documents, lang)
+    reply = (result.answer or "").strip()
+    document_ids = {d["id"] for d in documents}
+    answer_id = None
+    if result.found and reply and result.document_id in document_ids:
+        answer_id = _get_or_create_answer_from_paragraph(user_id, reply, short_desc=result.answer_short)
+        if answer_id and not _is_answer_assigned(question_id, answer_id):
+            assign_answer(user_id, question_id, answer_id)
+    logger.info(
+        "questions/%s/claude-answer documents=%s found=%s -> answer_id=%s",
+        question_id, sorted(document_ids), result.found, answer_id,
+    )
+    return {
+        "reply": reply, "saved": answer_id is not None, "answer_id": answer_id,
+        "document_id": result.document_id if answer_id else None,
+    }
 
 
 def _find_answer_by_description(description):
@@ -1356,7 +1414,11 @@ def unassign_answer(question_id, answer_id):
 # Above this distance a match is considered unrelated rather than found, so an
 # irrelevant filter reports zero matches — the Sidebar relies on that "not
 # found" signal to fall back to searching documents instead.
-QUESTION_MATCH_MAX_DISTANCE = 1.1
+# Measured the same way: another wording of a saved question is at 0.05-0.45,
+# an unrelated question at 1.1 or more. Note that this model puts questions
+# that differ in one word ("prskati" / "orezivati" jabuke) only about 0.1
+# apart, so a close match is offered to the user, never taken automatically.
+QUESTION_MATCH_MAX_DISTANCE = 1.0
 
 
 def search_questions(query, limit=20):
@@ -1397,7 +1459,8 @@ def get_candidate_answers(question_id, k=10):
     assigned_ids = {a["id"] for a in assigned}
 
     matched_ids = [
-        m["id"] for m in vector_store.search("answers", question["text"], k=k)
+        m["id"]
+        for m in vector_store.search("answers", question["text"], k=k, max_distance=ANSWER_MATCH_MAX_DISTANCE)
         if m["id"] not in assigned_ids
     ]
     matched = []

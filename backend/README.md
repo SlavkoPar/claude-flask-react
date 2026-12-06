@@ -21,6 +21,11 @@ The API listens on `http://localhost:5000`. Start the React app separately
 Sign in with the demo user (the "Sign in as Demo user" button), or create an
 account.
 
+The first search downloads the embedding model (about 470 MB, once, into the
+Hugging Face cache in your user folder) and builds the search indexes, so it
+takes a minute or more; later searches answer at once. The process then uses
+about 825 MB of memory.
+
 ## Settings
 
 Settings are environment variables, read locally from `backend/.env` (not
@@ -55,11 +60,65 @@ All routes are under `/api` and, apart from sign-in, need a signed-in user.
   extracted on the server; a scanned PDF is read by Claude.
 - **Search** (`/api/questions/search`, `/api/documents/search`,
   `/api/questions/ask`, `/api/questions/from-filter`,
-  `/api/questions/<id>/candidate-answers`): what the search sidebar uses.
-- **Chat** (`/api/chat`): Claude answers a question from a document.
+  `/api/questions/<id>/candidate-answers`,
+  `/api/questions/<id>/claude-answer`): what the search sidebar uses.
+- **Chat** (`/api/chat`): Claude answers a message, optionally from one
+  document's file. The search sidebar no longer uses it (it uses
+  `claude-answer`); the route is kept for other clients.
 - **Accounts** (`/api/auth/...`): see Accounts and sign-in.
 
 Errors are always JSON: `{"error": "..."}`.
+
+### What a search costs
+
+Only the requests that call Claude cost money, and each reports what it
+used: `/api/questions/from-filter`, `/api/questions/<id>/claude-answer` and
+`/api/chat` add
+`"usage": {"model", "input_tokens", "output_tokens", "cost_usd"}` to their
+answer (`from-filter` also when it answers `404`, since Claude was still
+called). The other search requests use the local embedding model and cost
+nothing.
+
+`cost_usd` is tokens times the list price in `PRICES_PER_MILLION_TOKENS` in
+`database/claude_client.py` (for `claude-fable-5-2`: $8 per million input
+tokens, $40 per million output tokens, as of November 2026). Update the table
+when prices or `MODEL` change; for a model not in it, `cost_usd` is `null`.
+
+Measured with the four seed documents: a new question costs about $0.06 to
+$0.11 (`from-filter`), and an answer Claude writes from the documents about
+$0.04 to $0.06 (`claude-answer`). A question that is already saved, with its
+answers, costs nothing.
+
+### Saved questions first, Claude second
+
+The search is built to pay for an answer once:
+
+1. The typed text is first matched against the saved questions
+   (`/api/questions/search`); a saved question shows its saved answers
+   (`candidate-answers`): the assigned ones, and others whose text is close
+   to the question.
+2. Only a question with no such answer goes to Claude:
+   `POST /api/questions/<id>/claude-answer` (body: `lang`) gives Claude the
+   three documents closest to the question and returns
+   `{"reply", "saved", "answer_id", "document_id", "usage"}`.
+3. If a document has the answer (`"saved": true`), the reply is stored as an
+   answer and assigned to the question, so the next time it is a normal
+   candidate answer, can be marked Fixed or Not Fixed, and costs nothing.
+   If no document has it, Claude says so and answers from general knowledge;
+   that reply is returned but not stored.
+
+Matching uses the embedding model
+`paraphrase-multilingual-MiniLM-L12-v2` (`database/vector_store.py`), which
+handles 50+ languages, Serbian included: a question finds text of the same
+meaning in another language, and unrelated text is clearly far away. Its
+limit, measured: it puts questions that differ in one word
+("kada prskati jabuke" / "kada orezivati jabuke") very close together. That
+is why a close saved question is offered in the list and never taken
+automatically, why Claude gets three documents and not one, and why the
+sidebar has an "Ask Claude" button for when the offered answer does not fit.
+The cutoffs (`QUESTION_MATCH_MAX_DISTANCE`, `DOCUMENT_MATCH_MAX_DISTANCE`,
+`ANSWER_MATCH_MAX_DISTANCE` in `database/db.py`) were measured for this model;
+measure again if the model changes.
 
 ## Data loaded at first start
 
@@ -126,22 +185,28 @@ still there.
 - The free PostgreSQL database is deleted 30 days after it is created unless
   it is upgraded, has no backups, and only one is allowed per workspace.
 - Outgoing SMTP is blocked, so emails cannot be sent (see Sending email).
-- Memory is 512 MB, which is too little for search (see below).
+- Memory is 512 MB, which is far too little for search (see below).
 
 ### Known problem: search answers 502 on the free plan
 
 The first search (`/api/questions/search`, `/api/documents/search` and the
-other sidebar requests) loads the embedding model. With PyTorch that takes
-the process from about 80 MB to about 490 MB, the free instance has 512 MB,
-and Render stops the process; the browser sees `502 Bad Gateway`. Sign-in and
+other sidebar requests) loads the embedding model. With PyTorch and the
+multilingual model that takes the process from about 80 MB to about 825 MB
+(1 GB at the peak, measured on Windows), the free instance has 512 MB, and
+Render stops the process; the browser sees `502 Bad Gateway`. Sign-in and
 the lists are not affected, because they do not load the model. Render shows
 "Ran out of memory" in the service's events when this is the cause.
 
 Two ways to fix it, neither done yet:
 
-- replace `sentence-transformers` (PyTorch) with `fastembed`, which runs the
-  same `all-MiniLM-L6-v2` model with far less memory;
-- move the API to a paid instance with more memory (which also allows SMTP).
+- move the API to a paid instance with 2 GB of memory (which also allows
+  SMTP);
+- replace `sentence-transformers` (PyTorch) with a lighter runtime such as
+  `fastembed`, if it offers this model; whether that fits in 512 MB has not
+  been measured.
+
+The first search after a deploy also downloads the model (about 470 MB) and
+embeds every row again, so it takes a minute or more.
 
 ## Database
 
@@ -160,9 +225,12 @@ and otherwise the SQLite file `backend/my.db`.
 - **Queries** in `database/db.py` are written once, in SQLite form;
   `database/pg.py` converts each statement for PostgreSQL (placeholders,
   `datetime('now')`, auto-increment ids, case-insensitive `LIKE`).
-- **Search indexes** (`database/faiss_*.index`) are files, not database rows.
-  When they are missing (after a deploy on Render) they are rebuilt from the
-  rows on the first search.
+- **Search indexes** (`database/faiss_<table>.<embedding model>.index`) are
+  files, not database rows. When they are missing (after a deploy on Render,
+  or after the embedding model was changed) they are rebuilt from the rows on
+  the first search. Index files of an earlier model
+  (`faiss_documents.index` and the like) are no longer read and can be
+  deleted.
 - Nothing copies data from `my.db` into PostgreSQL; the PostgreSQL database
   starts with the seed data only.
 
@@ -250,7 +318,9 @@ invalidates every token issued before; logout does not.
 
 ### Sending email
 
-Email is sent by `mailer.py` over SMTP, configured with environment variables:
+Three emails exist: the confirmation link, the password reset link, and the
+invitation to a workspace's members (see Workspaces). They are sent by
+`mailer.py` over SMTP, configured with environment variables:
 
 | Variable | Meaning |
 | --- | --- |
