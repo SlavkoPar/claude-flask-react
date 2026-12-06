@@ -327,8 +327,20 @@ ADMIN_EMAILS=first@example.com,second@example.com
   `[{"id", "name", "email", "email_verified", "created_at", "workspace":
   {"name", "role"} | null}]`. Anyone else gets `403`.
 
-`POST /api/admin/clean_db` is not limited to administrators: it has no
-sign-in check at all.
+`POST /api/admin/clean_db` is also for administrators only (`401` without
+sign-in, `403` for anyone else). It deletes all history, questions, answers,
+documents and groups of every user (users and workspaces are kept), recreates
+the groups from `database/import/groups.json`, deletes the search indexes and
+imports every PDF and text file in `database/import/` as a document. There is
+no undo. To call it, sign in first and send the token:
+
+```
+curl -X POST http://localhost:5000/api/auth/login -H "Content-Type: application/json" -d "{\"email\": \"you@example.com\", \"password\": \"...\"}"
+curl -X POST http://localhost:5000/api/admin/clean_db -H "Authorization: Bearer <token from the first answer>"
+```
+
+On the machine that runs the backend the same can be done without signing
+in: `.venv\Scripts\python.exe scripts\clean_db.py` in `backend`.
 
 ### Signing in from another app (mobile)
 

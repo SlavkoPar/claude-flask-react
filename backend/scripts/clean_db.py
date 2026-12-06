@@ -9,16 +9,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from database.db import get_db, init_db, seed_groups, read_groups_file, find_group_id_by_filename, create_document, get_or_create_uncategorized_group, IMPORT_DIR
-from database import claude_client
+from database import claude_client, vector_store
 
 logger = logging.getLogger(__name__)
 
 TABLES = ["history", "question_answers", "documents", "questions", "answers", "groups"]
 
-FAISS_FILES = [
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "database", f"faiss_{ns}.index")
-    for ns in ("questions", "answers", "documents")
-]
+FAISS_NAMESPACES = ("questions", "answers", "documents")
 
 # JSON files in database/import/ that hold seed rows, not documents to import.
 SEED_FILES = {"groups.json", "questions.json", "answers.json", "question_answers.json"}
@@ -46,11 +43,12 @@ def main():
     seed_groups()
 
     deleted_faiss_files = []
-    for path in FAISS_FILES:
-        path = os.path.normpath(path)
+    for namespace in FAISS_NAMESPACES:
+        path = os.path.normpath(vector_store._index_path(namespace))  # named after the embedding model
         if os.path.exists(path):
             os.remove(path)
             deleted_faiss_files.append(path)
+    vector_store._indexes.clear()  # the running server must not keep the old vectors in memory
 
     # The seeded rows, not groups.json itself: the file may nest groups under
     # "children" and leave ids for the database to assign.

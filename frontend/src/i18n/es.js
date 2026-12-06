@@ -231,4 +231,5 @@ export default {
   'No': 'No',
   'Failed to load users': 'No se pudieron cargar los usuarios',
   'Only an administrator can see the users': 'Solo un administrador puede ver los usuarios',
+  'Only an administrator can do this': 'Solo un administrador puede hacer esto',
 }

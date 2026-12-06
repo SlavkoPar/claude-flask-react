@@ -230,4 +230,5 @@ export default {
   'No': 'Ne',
   'Failed to load users': 'Učitavanje korisnika nije uspelo',
   'Only an administrator can see the users': 'Samo administrator može da vidi korisnike',
+  'Only an administrator can do this': 'Ovo može samo administrator',
 }
