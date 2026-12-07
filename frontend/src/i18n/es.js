@@ -233,7 +233,7 @@ export default {
   'Only an administrator can see the users': 'Solo un administrador puede ver los usuarios',
   'Only an administrator can do this': 'Solo un administrador puede hacer esto',
   'clean_db.confirm':
-    '¿Limpiar la base de datos?\n\nEsto borra las preguntas, respuestas, documentos y grupos de TODOS los usuarios y vuelve a importar los datos iniciales. No se puede deshacer.',
+    '¿Limpiar la base de datos?\n\nEsto borra las preguntas, respuestas, documentos y grupos de TODOS los usuarios, elimina todas las cuentas excepto el usuario demo y los administradores, y vuelve a importar los datos iniciales. No se puede deshacer.',
   'Clean database…': 'Limpiar base de datos…',
   'Cleaning the database failed': 'No se pudo limpiar la base de datos',
   'The database was cleaned. Documents imported: {n}': 'La base de datos se limpió. Documentos importados: {n}',

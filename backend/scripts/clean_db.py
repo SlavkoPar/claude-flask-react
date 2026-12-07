@@ -1,6 +1,7 @@
-"""One-off script: wipe transactional tables, re-seed groups, rebuild the
-FAISS indexes, and re-import every PDF and text file in database/import/ as a
-document."""
+"""One-off script: wipe transactional tables, remove the user accounts (except
+the demo user and the administrators) with their workspaces, re-seed groups,
+rebuild the FAISS indexes, and re-import every PDF and text file in
+database/import/ as a document."""
 import json
 import logging
 import os
@@ -20,16 +21,47 @@ FAISS_NAMESPACES = ("questions", "answers", "documents")
 # JSON files in database/import/ that hold seed rows, not documents to import.
 SEED_FILES = {"groups.json", "questions.json", "answers.json", "question_answers.json"}
 
+DEMO_EMAIL = "demo@my.com"  # owns the seeded groups and the imported documents
+
+
+def admin_emails():
+    """The addresses in the ADMIN_EMAILS setting, lower-cased."""
+    return {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+
+def delete_users(conn, keep_emails):
+    """Removes every account except the demo user and keep_emails, with the
+    workspaces those accounts own. In a workspace that stays, a removed
+    account's member row stays too, without the account ("invited" again).
+    Call after the content tables are emptied: their rows point at users.
+    Returns the number of accounts removed."""
+    keep = {DEMO_EMAIL} | set(keep_emails)
+    # Account 1 stays whatever its address: the import files its documents under it.
+    doomed = [row["id"] for row in conn.execute("SELECT id, email FROM users").fetchall()
+              if row["id"] != 1 and row["email"].lower() not in keep]
+    for user_id in doomed:
+        workspace = conn.execute("SELECT id FROM workspaces WHERE owner_id = ?", (user_id,)).fetchone()
+        if workspace:
+            conn.execute("DELETE FROM workspace_members WHERE workspace_id = ?", (workspace["id"],))
+            conn.execute("DELETE FROM workspaces WHERE id = ?", (workspace["id"],))
+        conn.execute("UPDATE workspace_members SET user_id = NULL WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    return len(doomed)
+
 
 def counts(conn):
     """Row count per table. Read by column name: PostgreSQL rows are dicts."""
     return {t: conn.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] for t in TABLES}
 
 
-def main():
-    """Wipes and reseeds the database. Returns
-    {"before": {...}, "after": {...}, "deleted_faiss_files": [...], "created_documents": [...]}
-    so callers (CLI or an HTTP endpoint) can report what happened."""
+def main(keep_emails=None):
+    """Wipes and reseeds the database. keep_emails: the accounts to keep
+    besides the demo user (default: the ADMIN_EMAILS setting). Returns
+    {"before": {...}, "after": {...}, "deleted_users": n, "deleted_faiss_files": [...],
+    "created_documents": [...]} so callers (CLI or an HTTP endpoint) can
+    report what happened."""
+    if keep_emails is None:
+        keep_emails = admin_emails()
     init_db()  # apply any pending column migrations (e.g. documents.group_id) before wiping
     read_groups_file()  # raises ValueError on a broken groups.json, before anything is deleted
 
@@ -43,6 +75,7 @@ def main():
             conn.execute("PRAGMA foreign_keys = ON")
         else:
             conn.execute(f"DELETE FROM {table}")
+    deleted_users = delete_users(conn, keep_emails)
     conn.commit()
     conn.close()
 
@@ -115,6 +148,7 @@ def main():
     return {
         "before": before,
         "after": after,
+        "deleted_users": deleted_users,
         "deleted_faiss_files": deleted_faiss_files,
         "created_documents": created_documents,
         "skipped_files": skipped_files,
@@ -122,7 +156,10 @@ def main():
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+    load_dotenv()  # ADMIN_EMAILS: the accounts to keep
     result = main()
+    print(f"Deleted {result['deleted_users']} user accounts")
     for path in result["deleted_faiss_files"]:
         print(f"Deleted {path}")
     for skipped in result["skipped_files"]:

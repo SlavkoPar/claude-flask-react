@@ -35,7 +35,8 @@ before `yarn dev` or `yarn build`; the value is fixed into the built files.
   **Save** (`PUT /api/workspace/members`); a member sees it read-only.
 - **Clean database…** (in the user menu, administrators only): after a
   confirmation it calls `POST /api/admin/clean_db`, which deletes the
-  questions, answers, documents and groups of every user and imports the
+  questions, answers, documents and groups of every user, removes the
+  accounts except the demo user and the administrators, and imports the
   starting data again, then reloads the page.
 - **Search** (the magnifier in the header): opens the right-hand sidebar,
   where a typed question is first matched against the saved questions and

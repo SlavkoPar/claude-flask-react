@@ -337,7 +337,10 @@ ADMIN_EMAILS=first@example.com,second@example.com
 
 `POST /api/admin/clean_db` is also for administrators only (`401` without
 sign-in, `403` for anyone else). It deletes all history, questions, answers,
-documents and groups of every user (users and workspaces are kept), recreates
+documents and groups of every user, removes the user accounts with the
+workspaces they own (kept: the demo user, account 1 and the addresses in
+`ADMIN_EMAILS`; a removed member stays on a kept workspace's list as
+"invited" and can sign up again), recreates
 the groups from `database/import/groups.json`, deletes the search indexes and
 imports every PDF and text file in `database/import/` as a document. There is
 no undo. To call it, sign in first and send the token:

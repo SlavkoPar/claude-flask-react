@@ -1137,16 +1137,18 @@ def admin_users():
 @app.route("/api/admin/clean_db", methods=["POST"])
 def admin_clean_db():
     # Wipes history/questions/answers/documents/groups for every user (not just
-    # the caller's own data) and re-seeds demo content, so only an
-    # administrator (ADMIN_EMAILS) may run it.
+    # the caller's own data), removes the accounts except the demo user and
+    # the administrators, and re-seeds demo content, so only an administrator
+    # (ADMIN_EMAILS) may run it.
     user_id = _current_user_id()
     if not user_id:
         return jsonify({"error": "Not authenticated"}), 401
     if not _is_admin(get_user(user_id)):
         return jsonify({"error": "Only an administrator can do this"}), 403
-    result = clean_db_main()
+    result = clean_db_main(keep_emails=ADMIN_EMAILS)
     logger.info(
-        "admin/clean_db user_id=%s created=%d documents", _current_user_id(), len(result["created_documents"])
+        "admin/clean_db user_id=%s created=%d documents, deleted %d users",
+        _current_user_id(), len(result["created_documents"]), result["deleted_users"],
     )
     return jsonify(result)
 

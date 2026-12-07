@@ -9,5 +9,5 @@ export default {
   'home.5':
     'In the right sidebar you can ask a question, for example: `remote controller`, and ClaudeFable will search the uploaded `pdf` files.',
   'clean_db.confirm':
-    'Clean the database?\n\nThis deletes the questions, answers, documents and groups of EVERY user and imports the starting data again. It cannot be undone.',
+    'Clean the database?\n\nThis deletes the questions, answers, documents and groups of EVERY user, removes all user accounts except the demo user and the administrators, and imports the starting data again. It cannot be undone.',
 }
