@@ -250,4 +250,5 @@ export default {
     'No está en ningún espacio de trabajo. El espacio de trabajo se crea al registrarse.',
   'You are not in a workspace yet. Create one here.': 'Aún no está en ningún espacio de trabajo. Cree uno aquí.',
   'You are already in a workspace': 'Ya está en un espacio de trabajo',
+  'Moler mobile app': 'Aplicación móvil Moler',
 }

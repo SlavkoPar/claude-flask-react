@@ -56,6 +56,15 @@ function Home() {
               https://play.google.com/apps/internaltest/4700947360972122123
             </a>
           </p>
+          <a href="https://play.google.com/apps/internaltest/4700947360972122123" target="_blank" rel="noreferrer">
+            <img
+              src={`${import.meta.env.BASE_URL}MolerScreenShot.jpg`}
+              alt={t('Moler mobile app')}
+              width="180"
+              height="400"
+              style={{ border: '1px solid #ccc', borderRadius: 12 }}
+            />
+          </a>
       </section>
 
 

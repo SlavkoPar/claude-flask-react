@@ -249,4 +249,5 @@ export default {
     'Niste ni u jednom radnom prostoru. Radni prostor se pravi pri registraciji.',
   'You are not in a workspace yet. Create one here.': 'Još niste ni u jednom radnom prostoru. Napravite ga ovde.',
   'You are already in a workspace': 'Već ste u radnom prostoru',
+  'Moler mobile app': 'Mobilna aplikacija Moler',
 }
