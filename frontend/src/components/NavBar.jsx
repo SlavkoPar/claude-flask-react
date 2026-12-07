@@ -1,5 +1,6 @@
 import { Navbar, Nav, NavDropdown, Container } from 'react-bootstrap'
 import { Link, NavLink } from 'react-router-dom'
+import { SERVER_URL } from '../config'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { useLang, LANGUAGES } from '../context/LanguageContext'
@@ -8,6 +9,23 @@ export default function NavBar({ onToggleSidebar }) {
   const { t, lang, setLang } = useLang()
   const { user, logout, demoLogin } = useAuth()
   const { theme, toggleTheme } = useTheme()
+
+  // Admin only: empties the database for every user and imports the starting
+  // data again. The API checks the administrator; the menu entry is hidden
+  // from everyone else only for convenience.
+  const cleanDb = async () => {
+    if (!window.confirm(t('clean_db.confirm'))) return
+    try {
+      const r = await fetch(`${SERVER_URL}/api/admin/clean_db`, { method: 'POST', credentials: 'include' })
+      const data = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(data.error || 'Cleaning the database failed')
+      window.alert(t('The database was cleaned. Documents imported: {n}', { n: data.created_documents?.length ?? 0 }))
+      window.location.reload()
+    } catch (e) {
+      // A network error here usually means the server stopped part-way.
+      window.alert(t(e instanceof TypeError ? 'Cleaning the database failed' : e.message))
+    }
+  }
 
   return (
     <Navbar expand="md" className="mb-3 shadow-sm" data-bs-theme={theme}>
@@ -49,6 +67,11 @@ export default function NavBar({ onToggleSidebar }) {
                 <NavDropdown.Item onClick={toggleTheme}>
                   {theme === 'dark' ? t('Light theme') : t('Dark theme')}
                 </NavDropdown.Item>
+                {user.is_admin && (
+                  <NavDropdown.Item className="text-danger" onClick={cleanDb}>
+                    {t('Clean database…')}
+                  </NavDropdown.Item>
+                )}
                 <NavDropdown.Item onClick={logout}>{t('Sign out')}</NavDropdown.Item>
               </NavDropdown>
             ) : (

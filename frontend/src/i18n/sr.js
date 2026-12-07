@@ -231,4 +231,9 @@ export default {
   'Failed to load users': 'Učitavanje korisnika nije uspelo',
   'Only an administrator can see the users': 'Samo administrator može da vidi korisnike',
   'Only an administrator can do this': 'Ovo može samo administrator',
+  'clean_db.confirm':
+    'Očistiti bazu?\n\nOvo briše pitanja, odgovore, dokumente i grupe SVIH korisnika i ponovo uvozi početne podatke. Ne može se poništiti.',
+  'Clean database…': 'Očisti bazu…',
+  'Cleaning the database failed': 'Čišćenje baze nije uspelo',
+  'The database was cleaned. Documents imported: {n}': 'Baza je očišćena. Uvezeno dokumenata: {n}',
 }

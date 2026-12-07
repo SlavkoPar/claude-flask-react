@@ -29,6 +29,10 @@ before `yarn dev` or `yarn build`; the value is fixed into the built files.
 - **Users** (`/users`): the list of all accounts with their workspace, for
   administrators only (`user.is_admin`; see "Administrators" in
   `backend/README.md`). The menu entry is shown only to them.
+- **Clean database…** (in the user menu, administrators only): after a
+  confirmation it calls `POST /api/admin/clean_db`, which deletes the
+  questions, answers, documents and groups of every user and imports the
+  starting data again, then reloads the page.
 - **Search** (the magnifier in the header): opens the right-hand sidebar,
   where a typed question is first matched against the saved questions and
   their answers; only when there is no saved answer does Claude answer from
