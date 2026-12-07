@@ -46,25 +46,29 @@ function Home() {
           {/* <svg className="icon" role="presentation" aria-hidden="true">
             <use href="/icons.svg#documentation-icon"></use>
           </svg> */}
-          <p>{t('home.1')}</p>
-          <p>{t('home.3')}</p>
-          <p>{t('home.4')}</p>
-          <p>{t('home.5')}</p>
-          <p>
-            {t('home.6')}{' '}
-            <a href="https://play.google.com/apps/internaltest/4700947360972122123" target="_blank" rel="noreferrer">
-              https://play.google.com/apps/internaltest/4700947360972122123
+          <div className="d-flex gap-4 align-items-start">
+            <div className="flex-grow-1">
+              <p>{t('home.1')}</p>
+              <p>{t('home.3')}</p>
+              <p>{t('home.4')}</p>
+              <p>{t('home.5')}</p>
+              <p>
+                {t('home.6')}{' '}
+                <a href="https://play.google.com/apps/internaltest/4700947360972122123" target="_blank" rel="noreferrer">
+                  https://play.google.com/apps/internaltest/4700947360972122123
+                </a>
+              </p>
+            </div>
+            <a className="flex-shrink-0" href="https://play.google.com/apps/internaltest/4700947360972122123" target="_blank" rel="noreferrer">
+              <img
+                src={`${import.meta.env.BASE_URL}MolerScreenShot.jpg`}
+                alt={t('Moler mobile app')}
+                width="180"
+                height="400"
+                style={{ border: '1px solid #ccc', borderRadius: 12 }}
+              />
             </a>
-          </p>
-          <a href="https://play.google.com/apps/internaltest/4700947360972122123" target="_blank" rel="noreferrer">
-            <img
-              src={`${import.meta.env.BASE_URL}MolerScreenShot.jpg`}
-              alt={t('Moler mobile app')}
-              width="180"
-              height="400"
-              style={{ border: '1px solid #ccc', borderRadius: 12 }}
-            />
-          </a>
+          </div>
       </section>
 
 
