@@ -10,6 +10,7 @@ export default {
     '`Održavanje pitanja i odgovora` omogućava održavanje pitanja koja su korisnici već postavili i odgovora na njih.',
   'home.5':
     'U desnom bočnom panelu možete postaviti pitanje, na primer: `prskanje jabuka`, a ClaudeFable će pretražiti otpremljene `pdf` fajlove.',
+  'home.6': 'Možete preuzeti mobilnu aplikaciju `Moler` sa Google Play-a za Android platformu:',
 
   // ── Navigation, sign in ──
   Groups: 'Grupe',

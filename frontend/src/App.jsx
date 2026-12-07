@@ -50,6 +50,12 @@ function Home() {
           <p>{t('home.3')}</p>
           <p>{t('home.4')}</p>
           <p>{t('home.5')}</p>
+          <p>
+            {t('home.6')}{' '}
+            <a href="https://play.google.com/apps/internaltest/4700947360972122123" target="_blank" rel="noreferrer">
+              https://play.google.com/apps/internaltest/4700947360972122123
+            </a>
+          </p>
       </section>
 
 

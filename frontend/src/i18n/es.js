@@ -10,6 +10,7 @@ export default {
     '`El mantenimiento de preguntas y respuestas` permite mantener las preguntas que los clientes ya hicieron y sus respuestas.',
   'home.5':
     'En el panel lateral derecho puede hacer una pregunta, por ejemplo: `fumigación de manzanos`, y ClaudeFable buscará en los archivos `pdf` subidos.',
+  'home.6': 'Puede descargar la aplicación móvil `Moler` de Google Play para la plataforma Android:',
 
   // ── Navigation, sign in ──
   Groups: 'Grupos',
