@@ -68,6 +68,9 @@ Everything except Home and the sign-in pages needs a signed-in user.
    in a document is saved, so it is then shown like any saved answer and the
    same question costs nothing the next time. An answer from Claude's general
    knowledge is shown as "Claude's answer" and not saved.
+6. A question asked here starts in the group "Uncategorized". When a
+   document answers it, it moves to that document's group, where the Groups
+   page then lists it.
 
 Under the box the sidebar shows what the Claude calls of the current search
 cost, in dollars and tokens, summed from the `usage` the API returns for

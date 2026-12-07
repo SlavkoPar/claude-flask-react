@@ -809,6 +809,38 @@ def get_or_create_uncategorized_group(user_id):
     )
 
 
+def file_question_under_document_group(question_id, document_id):
+    """A question asked in the sidebar starts in "Uncategorized". Once a
+    document answers it, the question moves to that document's group. A
+    question that is in any other group (put there by hand, or by an earlier
+    answer) is left where it is. Returns the new group id, or None if the
+    question was not moved."""
+    conn = get_db()
+    try:
+        question = conn.execute(
+            "SELECT q.group_id, g.name, g.parent_id FROM questions q JOIN groups g ON g.id = q.group_id "
+            "WHERE q.id = ?",
+            (question_id,),
+        ).fetchone()
+        document = conn.execute("SELECT group_id FROM documents WHERE id = ?", (document_id,)).fetchone()
+        if not question or not document or document["group_id"] is None:
+            return None
+        in_uncategorized = question["name"] == UNCATEGORIZED_GROUP_NAME and question["parent_id"] is None
+        if not in_uncategorized or document["group_id"] == question["group_id"]:
+            return None
+        conn.execute("UPDATE questions SET group_id = ? WHERE id = ?", (document["group_id"], question_id))
+        _recompute_num_of_questions(conn, question["group_id"])
+        _recompute_num_of_questions(conn, document["group_id"])
+        conn.commit()
+    finally:
+        conn.close()
+    logger.info(
+        "questions/%s moved from Uncategorized to group %s (the group of document %s)",
+        question_id, document["group_id"], document_id,
+    )
+    return document["group_id"]
+
+
 def find_question_by_text(text):
     conn = get_db()
     row = conn.execute("SELECT * FROM questions WHERE text = ?", (text,)).fetchone()
@@ -873,6 +905,7 @@ def create_question_from_filter(user_id, text, lang=None):
             for answer_id in answer_ids:
                 if not _is_answer_assigned(found["id"], answer_id):
                     assign_answer(user_id, found["id"], answer_id)
+        file_question_under_document_group(found["id"], document["id"])
 
         question = get_question(found["id"])
 
@@ -1220,8 +1253,10 @@ def answer_question_with_claude(user_id, question_id, lang=None):
     closest documents. An answer found in a document is saved and assigned to
     the question, so the next time it is a normal candidate answer and costs
     nothing. An answer from Claude's general knowledge (no document has it)
-    is returned but not saved. Returns {"reply", "saved", "answer_id",
-    "document_id"}, or None if the question does not exist. Raises
+    is returned but not saved. A question still in "Uncategorized" moves to
+    the group of the document that answered it. Returns {"reply", "saved",
+    "answer_id", "document_id", "group_id"} (group_id: the question's group
+    after the call), or None if the question does not exist. Raises
     claude_client.ExtractionError if the Claude call fails."""
     question = get_question(question_id)
     if not question:
@@ -1235,6 +1270,8 @@ def answer_question_with_claude(user_id, question_id, lang=None):
         answer_id = _get_or_create_answer_from_paragraph(user_id, reply, short_desc=result.answer_short)
         if answer_id and not _is_answer_assigned(question_id, answer_id):
             assign_answer(user_id, question_id, answer_id)
+        if answer_id:
+            file_question_under_document_group(question_id, result.document_id)
     logger.info(
         "questions/%s/claude-answer documents=%s found=%s -> answer_id=%s",
         question_id, sorted(document_ids), result.found, answer_id,
@@ -1242,6 +1279,7 @@ def answer_question_with_claude(user_id, question_id, lang=None):
     return {
         "reply": reply, "saved": answer_id is not None, "answer_id": answer_id,
         "document_id": result.document_id if answer_id else None,
+        "group_id": get_question(question_id)["group_id"],
     }
 
 

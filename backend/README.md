@@ -101,12 +101,17 @@ The search is built to pay for an answer once:
 2. Only a question with no such answer goes to Claude:
    `POST /api/questions/<id>/claude-answer` (body: `lang`) gives Claude the
    three documents closest to the question and returns
-   `{"reply", "saved", "answer_id", "document_id", "usage"}`.
+   `{"reply", "saved", "answer_id", "document_id", "group_id", "usage"}`.
 3. If a document has the answer (`"saved": true`), the reply is stored as an
    answer and assigned to the question, so the next time it is a normal
    candidate answer, can be marked Fixed or Not Fixed, and costs nothing.
    If no document has it, Claude says so and answers from general knowledge;
    that reply is returned but not stored.
+4. The question's group is recognized from the document: a question asked in
+   the sidebar starts in "Uncategorized", and when a document answers it
+   (here or in `/api/questions/from-filter`) it moves to that document's
+   group. A question in any other group is not moved, so a group chosen by
+   hand stays. `group_id` in the reply is the question's group after the call.
 
 Matching uses the embedding model
 `paraphrase-multilingual-MiniLM-L12-v2` (`database/vector_store.py`), which
