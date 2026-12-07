@@ -9,7 +9,7 @@ export default {
   'home.4':
     '`Održavanje pitanja i odgovora` omogućava održavanje pitanja koja su korisnici već postavili i odgovora na njih.',
   'home.5':
-    'U desnom bočnom panelu možete postaviti pitanje, na primer: `daljinski upravljač`, a ClaudeFable će pretražiti otpremljene `pdf` fajlove.',
+    'U desnom bočnom panelu možete postaviti pitanje, na primer: `prskanje jabuka`, a ClaudeFable će pretražiti otpremljene `pdf` fajlove.',
 
   // ── Navigation, sign in ──
   Groups: 'Grupe',

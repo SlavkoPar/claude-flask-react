@@ -9,7 +9,7 @@ export default {
   'home.4':
     '`El mantenimiento de preguntas y respuestas` permite mantener las preguntas que los clientes ya hicieron y sus respuestas.',
   'home.5':
-    'En el panel lateral derecho puede hacer una pregunta, por ejemplo: `mando a distancia`, y ClaudeFable buscará en los archivos `pdf` subidos.',
+    'En el panel lateral derecho puede hacer una pregunta, por ejemplo: `fumigación de manzanos`, y ClaudeFable buscará en los archivos `pdf` subidos.',
 
   // ── Navigation, sign in ──
   Groups: 'Grupos',
