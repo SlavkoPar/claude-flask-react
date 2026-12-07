@@ -237,4 +237,14 @@ export default {
   'Clean database…': 'Limpiar base de datos…',
   'Cleaning the database failed': 'No se pudo limpiar la base de datos',
   'The database was cleaned. Documents imported: {n}': 'La base de datos se limpió. Documentos importados: {n}',
+  'Owner': 'Propietario',
+  'joined': 'unido',
+  'invited': 'invitado',
+  'No members': 'Sin miembros',
+  'The members were saved': 'Los miembros se guardaron',
+  'Failed to save the members': 'No se pudieron guardar los miembros',
+  'Failed to load the workspace': 'No se pudo cargar el espacio de trabajo',
+  'Only the workspace owner can change the members': 'Solo el propietario del espacio de trabajo puede cambiar los miembros',
+  'You are not in a workspace. A workspace is created when signing up.':
+    'No está en ningún espacio de trabajo. El espacio de trabajo se crea al registrarse.',
 }

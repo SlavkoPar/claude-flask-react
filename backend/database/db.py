@@ -488,6 +488,38 @@ def create_workspace(owner_id, name, members):
     return workspace_id
 
 
+def set_workspace_members(workspace_id, members):
+    """Makes the workspace's members exactly `members` ([{"name", "email"}, ...]):
+    removes the others, adds the new ones (linked at once to an existing
+    account), updates the names. Returns the emails that were added."""
+    conn = get_db()
+    try:
+        present = {
+            row["email"]: row["id"]
+            for row in conn.execute("SELECT id, email FROM workspace_members WHERE workspace_id = ?", (workspace_id,))
+        }
+        wanted = {member["email"] for member in members}
+        for email, member_id in present.items():
+            if email not in wanted:
+                conn.execute("DELETE FROM workspace_members WHERE id = ?", (member_id,))
+        added = []
+        for member in members:
+            if member["email"] in present:
+                conn.execute("UPDATE workspace_members SET name = ? WHERE id = ?",
+                             (member["name"], present[member["email"]]))
+                continue
+            user = conn.execute("SELECT id FROM users WHERE lower(email) = ?", (member["email"],)).fetchone()
+            conn.execute(
+                "INSERT INTO workspace_members (workspace_id, name, email, user_id) VALUES (?, ?, ?, ?)",
+                (workspace_id, member["name"], member["email"], user["id"] if user else None),
+            )
+            added.append(member["email"])
+        conn.commit()
+    finally:
+        conn.close()
+    return added
+
+
 def get_workspace_member_by_email(email):
     conn = get_db()
     row = conn.execute("SELECT * FROM workspace_members WHERE email = ?", (email,)).fetchone()

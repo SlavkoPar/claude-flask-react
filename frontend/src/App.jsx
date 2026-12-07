@@ -3,6 +3,7 @@ import { Routes, Route } from 'react-router-dom'
 import NavBar from './components/NavBar'
 import ProtectedRoute from './components/ProtectedRoute'
 import Users from './pages/Users'
+import Workspace from './pages/Workspace'
 import Login from './pages/Login'
 import VerifyEmail from './pages/VerifyEmail'
 import ResetPassword from './pages/ResetPassword'
@@ -136,6 +137,7 @@ function App() {
         <Route path="/answers/add" element={<ProtectedRoute><AnswerForm /></ProtectedRoute>} />
         <Route path="/documents" element={<ProtectedRoute><Documents /></ProtectedRoute>} />
         <Route path="/users" element={<ProtectedRoute><Users /></ProtectedRoute>} />
+        <Route path="/workspace" element={<ProtectedRoute><Workspace /></ProtectedRoute>} />
         <Route path="/documents/add" element={<ProtectedRoute><DocumentForm /></ProtectedRoute>} />
       </Routes>
       <SideBar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />

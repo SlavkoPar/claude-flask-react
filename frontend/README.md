@@ -29,6 +29,10 @@ before `yarn dev` or `yarn build`; the value is fixed into the built files.
 - **Users** (`/users`): the list of all accounts with their workspace, for
   administrators only (`user.is_admin`; see "Administrators" in
   `backend/README.md`). The menu entry is shown only to them.
+- **Workspace** (`/workspace`, opened from the workspace line in the user
+  menu): the workspace's owner and members. The owner edits the list here
+  (add, remove, rename; "joined" or "invited" per member) and saves it with
+  **Save** (`PUT /api/workspace/members`); a member sees it read-only.
 - **Clean database…** (in the user menu, administrators only): after a
   confirmation it calls `POST /api/admin/clean_db`, which deletes the
   questions, answers, documents and groups of every user and imports the
@@ -116,7 +120,8 @@ Sign-in is by email and password; the API is described in
   if they tick it, the API refuses ("A workspace member cannot create a
   workspace"). The rules are in `backend/README.md` ("Workspaces").
 - The user menu in the header shows the workspace name and the user's role
-  (owner or member), from `user.workspace`.
+  (owner or member), from `user.workspace`; the line opens the Workspace
+  page, where the owner changes the members later.
 - `src/pages/VerifyEmail.jsx` (`/verify-email?token=…`) is opened from the
   confirmation email; it confirms the address and signs the user in.
 - `src/pages/ResetPassword.jsx` (`/reset-password?token=…`) is opened from

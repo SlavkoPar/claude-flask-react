@@ -236,4 +236,14 @@ export default {
   'Clean database…': 'Očisti bazu…',
   'Cleaning the database failed': 'Čišćenje baze nije uspelo',
   'The database was cleaned. Documents imported: {n}': 'Baza je očišćena. Uvezeno dokumenata: {n}',
+  'Owner': 'Vlasnik',
+  'joined': 'pristupio',
+  'invited': 'pozvan',
+  'No members': 'Nema članova',
+  'The members were saved': 'Članovi su sačuvani',
+  'Failed to save the members': 'Čuvanje članova nije uspelo',
+  'Failed to load the workspace': 'Učitavanje radnog prostora nije uspelo',
+  'Only the workspace owner can change the members': 'Samo vlasnik radnog prostora može da menja članove',
+  'You are not in a workspace. A workspace is created when signing up.':
+    'Niste ni u jednom radnom prostoru. Radni prostor se pravi pri registraciji.',
 }

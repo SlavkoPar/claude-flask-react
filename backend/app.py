@@ -25,6 +25,7 @@ from database.db import (
     get_workspace_members,
     get_workspace_owner,
     link_workspace_member,
+    set_workspace_members,
     IntegrityError,
     init_db,
     seed_db,
@@ -242,31 +243,21 @@ EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
 MAX_WORKSPACE_MEMBERS = 20
 
 
-def _workspace_from_request(data, email):
-    """The workspace part of a sign-up request, checked.
-    Returns (workspace_name, members, error); error is a Flask response or
-    None. workspace_name is "" when the user is not creating a workspace."""
+def _checked_members(raw_members, owner_email, workspace_id=None):
+    """A list of members from a request, checked. Returns (members, error);
+    error is a Flask response or None. workspace_id is the workspace being
+    edited (None at sign-up): its present members may stay on the list."""
     def fail(message, status=400, detail=None):
         body = {"error": message}
         if detail:
             body["detail"] = detail  # the member address the message is about
-        return "", [], (jsonify(body), status)
+        return [], (jsonify(body), status)
 
-    workspace_name = (data.get("workspace_name") or "").strip()
-    raw_members = data.get("members") or []
     if not isinstance(raw_members, list):
         return fail("Members must be a list")
-    if not workspace_name:
-        if raw_members:
-            return fail("Workspace name is required")
-        return "", [], None
-    # The rule "a member cannot create a workspace": an address that someone
-    # listed as a member of their workspace joins that workspace at sign-up.
-    if get_workspace_member_by_email(email):
-        return fail("A workspace member cannot create a workspace", 403)
     if len(raw_members) > MAX_WORKSPACE_MEMBERS:
         return fail("Too many workspace members")
-    members, seen = [], {email}
+    members, seen = [], {owner_email}
     for raw in raw_members:
         raw = raw if isinstance(raw, dict) else {}
         member_name = (raw.get("name") or "").strip()
@@ -277,27 +268,60 @@ def _workspace_from_request(data, email):
             return fail("Enter a valid email address for every member", detail=member_email or member_name)
         if member_email in seen:
             return fail("The same email address is entered twice", detail=member_email)
-        if email_in_a_workspace(member_email):
+        present = get_workspace_member_by_email(member_email)
+        already_here = bool(present) and present["workspace_id"] == workspace_id
+        if not already_here and email_in_a_workspace(member_email):
             return fail("This member is already in another workspace", 409, member_email)
         seen.add(member_email)
         members.append({"name": member_name, "email": member_email})
+    return members, None
+
+
+def _workspace_from_request(data, email):
+    """The workspace part of a sign-up request, checked.
+    Returns (workspace_name, members, error); error is a Flask response or
+    None. workspace_name is "" when the user is not creating a workspace."""
+    workspace_name = (data.get("workspace_name") or "").strip()
+    raw_members = data.get("members") or []
+    if not workspace_name:
+        if raw_members:
+            return "", [], (jsonify({"error": "Workspace name is required"}), 400)
+        return "", [], None
+    # The rule "a member cannot create a workspace": an address that someone
+    # listed as a member of their workspace joins that workspace at sign-up.
+    if get_workspace_member_by_email(email):
+        return "", [], (jsonify({"error": "A workspace member cannot create a workspace"}), 403)
+    members, error = _checked_members(raw_members, email)
+    if error:
+        return "", [], error
     return workspace_name, members, None
 
 
-def _send_workspace_invitations(owner, lang):
+def _send_workspace_invitations(owner, lang, only_emails=None):
     """Tells the members who have no account yet that they were added. Sent
-    once the owner's own address is confirmed; a failed send is only logged."""
+    once the owner's own address is confirmed, and to the members added later
+    (only_emails); a failed send is only logged."""
     workspace = get_user_workspace(owner["id"])
     if not workspace or workspace["role"] != "owner" or not mailer.is_configured():
         return
     for member in get_workspace_members(workspace["id"]):
-        if member["user_id"]:
+        if member["user_id"] or (only_emails is not None and member["email"] not in only_emails):
             continue
         try:
             mailer.send_template("invite", lang, member["email"], member["name"], f"{FRONTEND_URL}/login",
                                  owner=owner["name"], workspace=workspace["name"])
         except mailer.MailError as e:
             logger.error("workspace invitation to member %s failed: %s", member["id"], e)
+
+
+def _workspace_response(workspace):
+    owner = get_workspace_owner(workspace["id"])
+    members = [
+        {"name": m["name"], "email": m["email"], "joined": m["user_id"] is not None}
+        for m in get_workspace_members(workspace["id"])
+    ]
+    return jsonify({"workspace": {**workspace, "owner": {"name": owner["name"], "email": owner["email"]},
+                                  "members": members}})
 
 
 @app.route("/api/workspace")
@@ -309,13 +333,29 @@ def workspace_get():
     workspace = get_user_workspace(user_id)
     if not workspace:
         return jsonify({"workspace": None})
-    owner = get_workspace_owner(workspace["id"])
-    members = [
-        {"name": m["name"], "email": m["email"], "joined": m["user_id"] is not None}
-        for m in get_workspace_members(workspace["id"])
-    ]
-    return jsonify({"workspace": {**workspace, "owner": {"name": owner["name"], "email": owner["email"]},
-                                  "members": members}})
+    return _workspace_response(workspace)
+
+
+@app.route("/api/workspace/members", methods=["PUT"])
+def workspace_set_members():
+    """The owner replaces the list of members: {"members": [{"name", "email"}], "lang"}.
+    Members left off the list are removed, new ones are added (and invited by
+    email when they have no account yet), names are updated."""
+    user_id = _current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    workspace = get_user_workspace(user_id)
+    if not workspace or workspace["role"] != "owner":
+        return jsonify({"error": "Only the workspace owner can change the members"}), 403
+    data = request.get_json(silent=True) or {}
+    owner = get_user(user_id)
+    members, error = _checked_members(data.get("members") or [], owner["email"].lower(), workspace["id"])
+    if error:
+        return error
+    added = set_workspace_members(workspace["id"], members)
+    if added and owner["email_verified"]:
+        _send_workspace_invitations(owner, data.get("lang"), only_emails=set(added))
+    return _workspace_response(workspace)
 
 
 @app.route("/api/auth/register", methods=["POST"])

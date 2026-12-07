@@ -57,10 +57,10 @@ export default function NavBar({ onToggleSidebar }) {
               <NavDropdown title={user.name} align="end" id="user-menu">
                 {user.workspace && (
                   <>
-                    <NavDropdown.Header>
+                    <NavDropdown.Item as={Link} to="/workspace">
                       {t('Workspace')}: {user.workspace.name}
                       {' '}({t(user.workspace.role === 'owner' ? 'owner' : 'member')})
-                    </NavDropdown.Header>
+                    </NavDropdown.Item>
                     <NavDropdown.Divider />
                   </>
                 )}

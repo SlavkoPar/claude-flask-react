@@ -296,14 +296,22 @@ POST /api/auth/register
 - `GET /api/workspace` returns the signed-in user's workspace:
   `{"workspace": {"id", "name", "role", "owner": {"name", "email"},
   "members": [{"name", "email", "joined"}]}}`, or `{"workspace": null}`.
+- `PUT /api/workspace/members` with `{"members": [{"name", "email"}], "lang"}`
+  replaces the list of members, for the owner only (`403` "Only the workspace
+  owner can change the members" for anyone else). Members left off the list
+  are removed, new ones are added and names are updated; the same checks
+  apply as at sign-up, and nothing changes if one fails. A new member without
+  an account gets the invitation, if the owner's address is confirmed. The
+  answer is the same as for `GET /api/workspace`. A removed member keeps
+  their account and can be listed in another workspace.
 
 Tables: `workspaces` (`name`, `owner_id`) and `workspace_members`
 (`workspace_id`, `name`, `email`, `user_id`, empty until the member has an
 account).
 
 A workspace does not yet limit what its users see: groups, questions, answers
-and documents are still shared by all users of the app. Members cannot be
-added or removed after sign-up.
+and documents are still shared by all users of the app. The workspace's name
+cannot be changed after sign-up.
 
 ### Administrators
 

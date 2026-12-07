@@ -20,6 +20,12 @@ FAISS_NAMESPACES = ("questions", "answers", "documents")
 # JSON files in database/import/ that hold seed rows, not documents to import.
 SEED_FILES = {"groups.json", "questions.json", "answers.json", "question_answers.json"}
 
+
+def counts(conn):
+    """Row count per table. Read by column name: PostgreSQL rows are dicts."""
+    return {t: conn.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"] for t in TABLES}
+
+
 def main():
     """Wipes and reseeds the database. Returns
     {"before": {...}, "after": {...}, "deleted_faiss_files": [...], "created_documents": [...]}
