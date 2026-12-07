@@ -277,8 +277,11 @@ POST /api/auth/register
  "members": [{"name": "Mika", "email": "mika@example.com"}]}
 ```
 
-- The new user becomes the workspace's **owner**. Sign-up is the only place a
-  workspace is created, and a user owns at most one.
+- The new user becomes the workspace's **owner**. A user owns at most one.
+- A signed-in user who is in no workspace can create one later:
+  `POST /api/workspace` with `{"name", "members": [{"name", "email"}], "lang"}`
+  answers `201` with the workspace (as `GET /api/workspace`), or `409` "You
+  are already in a workspace". The checks are the same as at sign-up.
 - A **member** is a name and an email address (at most 20 per workspace). The
   person joins when they create an account with that address; if they already
   have an account, they are in the workspace at once.

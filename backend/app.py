@@ -336,6 +336,32 @@ def workspace_get():
     return _workspace_response(workspace)
 
 
+@app.route("/api/workspace", methods=["POST"])
+def workspace_create():
+    """A signed-in user without a workspace creates one:
+    {"name", "members": [{"name", "email"}], "lang"}. The checks are those of
+    sign-up, so someone listed as a member of a workspace cannot."""
+    user_id = _current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    if get_user_workspace(user_id):
+        return jsonify({"error": "You are already in a workspace"}), 409
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"error": "Workspace name is required"}), 400
+    user = get_user(user_id)
+    workspace_name, members, error = _workspace_from_request(
+        {"workspace_name": name, "members": data.get("members")}, user["email"].lower()
+    )
+    if error:
+        return error
+    create_workspace(user_id, workspace_name, members)
+    if user["email_verified"]:
+        _send_workspace_invitations(user, data.get("lang"))
+    return _workspace_response(get_user_workspace(user_id)), 201
+
+
 @app.route("/api/workspace/members", methods=["PUT"])
 def workspace_set_members():
     """The owner replaces the list of members: {"members": [{"name", "email"}], "lang"}.

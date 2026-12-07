@@ -29,8 +29,10 @@ before `yarn dev` or `yarn build`; the value is fixed into the built files.
 - **Users** (`/users`): the list of all accounts with their workspace, for
   administrators only (`user.is_admin`; see "Administrators" in
   `backend/README.md`). The menu entry is shown only to them.
-- **Workspace** (`/workspace`, opened from the workspace line in the user
-  menu): the workspace's owner and members. The owner edits the list here
+- **Workspace** (`/workspace`, opened from the first line of the user menu,
+  which reads "Create a workspace" for a user without one): the workspace's
+  owner and members. A user in no workspace creates one here (name and
+  members, `POST /api/workspace`). The owner edits the list here
   (add, remove, rename; "joined" or "invited" per member) and saves it with
   **Save** (`PUT /api/workspace/members`); a member sees it read-only.
 - **Clean database…** (in the user menu, administrators only): after a

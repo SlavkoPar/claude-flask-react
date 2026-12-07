@@ -55,15 +55,13 @@ export default function NavBar({ onToggleSidebar }) {
             </NavDropdown>
             {user === undefined ? null : user ? (
               <NavDropdown title={user.name} align="end" id="user-menu">
-                {user.workspace && (
-                  <>
-                    <NavDropdown.Item as={Link} to="/workspace">
-                      {t('Workspace')}: {user.workspace.name}
-                      {' '}({t(user.workspace.role === 'owner' ? 'owner' : 'member')})
-                    </NavDropdown.Item>
-                    <NavDropdown.Divider />
-                  </>
-                )}
+                {/* The page where the owner edits the members, or a user without a workspace creates one. */}
+                <NavDropdown.Item as={Link} to="/workspace">
+                  {user.workspace
+                    ? `${t('Workspace')}: ${user.workspace.name} (${t(user.workspace.role === 'owner' ? 'owner' : 'member')})`
+                    : t('Create a workspace')}
+                </NavDropdown.Item>
+                <NavDropdown.Divider />
                 <NavDropdown.Item onClick={toggleTheme}>
                   {theme === 'dark' ? t('Light theme') : t('Dark theme')}
                 </NavDropdown.Item>

@@ -246,4 +246,6 @@ export default {
   'Only the workspace owner can change the members': 'Samo vlasnik radnog prostora može da menja članove',
   'You are not in a workspace. A workspace is created when signing up.':
     'Niste ni u jednom radnom prostoru. Radni prostor se pravi pri registraciji.',
+  'You are not in a workspace yet. Create one here.': 'Još niste ni u jednom radnom prostoru. Napravite ga ovde.',
+  'You are already in a workspace': 'Već ste u radnom prostoru',
 }
