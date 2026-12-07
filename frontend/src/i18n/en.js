@@ -3,7 +3,7 @@
 export default {
   'home.1':
     'I used `Claude` to develop the FrontEnd and the BackEnd, and on the BackEnd also `claude-fable-5.2 and the Anthropic Files API` to find `questions and answers`.',
-  'home.3': 'The app lets a company build its knowledge base by uploading `pdf` files.',
+  'home.3': 'The app lets a company build its knowledge base by uploading `pdf` and text files.',
   'home.4':
     '`Questions and answers maintenance` lets you maintain the questions users have already asked and the answers to them.',
   'home.5':

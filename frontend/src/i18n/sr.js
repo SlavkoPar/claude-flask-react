@@ -5,7 +5,7 @@ export default {
   'Get started': 'Početak',
   'home.1':
     'Koristio sam `Claude` za razvoj FrontEnd-a i BackEnd-a, a na BackEnd-u i `claude-fable-5.2 i Anthropic Files API` za pronalaženje `pitanja i odgovora`.',
-  'home.3': 'Aplikacija omogućava firmi da izgradi svoju bazu znanja otpremanjem `pdf` fajlova.',
+  'home.3': 'Aplikacija omogućava firmi da izgradi svoju bazu znanja otpremanjem `pdf` i tekstualnih fajlova.',
   'home.4':
     '`Održavanje pitanja i odgovora` omogućava održavanje pitanja koja su korisnici već postavili i odgovora na njih.',
   'home.5':
