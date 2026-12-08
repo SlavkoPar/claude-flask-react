@@ -109,7 +109,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 0.5rem;
-  padding: 0.05rem 4px;
+  padding: 0.02rem 4px;
 
   > :last-child {
     margin-left: auto;
@@ -215,7 +215,7 @@
   @extend .knowledge-row; // Inherit all properties from .knowledge-row
   background-color: $teal-200;
   color: #fff;
-  padding: 0.05rem 4px;
+  padding: 0.02rem 4px;
 
   .selected {
     background-color: $teal-400;
@@ -326,7 +326,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 0.5rem;
-  padding: 0.05rem 4px;
+  padding: 0.02rem 4px;
 
   > :last-child {
     margin-left: auto;
@@ -426,7 +426,7 @@
   align-items: center;
   justify-content: flex-start;
   gap: 0.5rem;
-  padding: 0.05rem 4px;
+  padding: 0.02rem 4px;
 
   > :last-child {
     margin-left: auto;
@@ -573,8 +573,6 @@
   .question-row,
   .answer-row {
     line-height: 1.5;
-    padding-top: 0.2rem;
-    padding-bottom: 0.2rem;
     margin-bottom: 2px;
   }
 
