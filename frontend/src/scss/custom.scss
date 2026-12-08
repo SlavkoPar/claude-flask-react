@@ -8,6 +8,114 @@
 @import 'bootstrap/scss/bootstrap';
 
 //////////////////////////////////////
+/// Theme colours. Every colour that differs between the themes is a
+/// light-dark(light, dark) value; `color-scheme` picks the side, and follows
+/// the theme switch in the user menu (data-bs-theme on <html>).
+
+$dark-surface: #121212;
+$dark-card: #1e1e22;
+$pastel-mint: #a6e3cf; // groups
+$pastel-yellow: #f2dc9b; // questions
+$pastel-blue: #a9d4f5; // answers
+$pastel-peach: #f6c3a3; // documents
+$pastel-lilac: #c9b8f5; // links, primary buttons
+$pastel-rose: #f3a9b8; // errors, delete
+
+// The colours of one kind of row (group, question, answer, document). In the
+// dark theme: a dark surface tinted with the kind's pastel, and pastel text.
+@mixin kind-colours($kind, $pastel, $row-bg, $row-border, $title-bg, $title-text, $form-bg, $label, $heading) {
+  --#{$kind}-row-bg: light-dark(#{$row-bg}, #{mix($pastel, $dark-surface, 14%)});
+  --#{$kind}-row-border: light-dark(#{$row-border}, #{mix($pastel, $dark-surface, 30%)});
+  --#{$kind}-row-text: light-dark(#fff, #{$pastel});
+  --#{$kind}-title-bg: light-dark(#{$title-bg}, transparent);
+  --#{$kind}-title-text: light-dark(#{$title-text}, #{$pastel});
+  --#{$kind}-form-bg: light-dark(#{$form-bg}, #{mix($pastel, $dark-surface, 10%)});
+  --#{$kind}-label: light-dark(#{$label}, #{$pastel});
+  --#{$kind}-heading: light-dark(#{$heading}, #{$pastel});
+}
+
+:root {
+  color-scheme: light;
+
+  --bg-surface: light-dark(#{$body-bg}, #{$dark-surface});
+  --bg-card: light-dark(#fff, #{$dark-card});
+  --text-primary: light-dark(#{$body-color}, #f0f0f0);
+  --text-muted: light-dark(rgba(33, 37, 41, 0.75), #a0a0a0);
+  --accent: light-dark(#{$link-color}, #{$pastel-lilac});
+  --border-soft: light-dark(#{$gray-300}, #34343a);
+
+  @include kind-colours(group, $pastel-mint, $teal-200, $teal-200, $teal-100, $teal-700, $teal-200, rgba(33, 37, 41, 0.75), $teal-300);
+  @include kind-colours(question, $pastel-yellow, $yellow-400, $yellow-200, $yellow-100, $gray-700, $yellow-500, $indigo-700, $yellow-500);
+  @include kind-colours(answer, $pastel-blue, $cyan-400, $cyan-200, $cyan-100, $gray-700, $cyan-500, $teal-700, $cyan-500);
+  @include kind-colours(document, $pastel-peach, $orange-400, $orange-200, $orange-100, $gray-700, $orange-500, $teal-700, $orange-500);
+
+  --group-description: light-dark(rgba(255, 255, 255, 0.75), #a0a0a0);
+  --answer-selected-bg: light-dark(#{$cyan-500}, #{mix($pastel-blue, $dark-surface, 30%)});
+  --document-group-bg: light-dark(#{$orange-300}, #{mix($pastel-peach, $dark-surface, 22%)});
+}
+
+// Bootstrap's own colours in the dark theme (its *-rgb values must be plain
+// numbers, so they cannot be light-dark()).
+[data-bs-theme='dark'] {
+  color-scheme: dark;
+
+  --bs-body-bg: var(--bg-surface);
+  --bs-body-color: var(--text-primary);
+  --bs-secondary-bg: var(--bg-card);
+  --bs-tertiary-bg: var(--bg-card);
+  --bs-border-color: var(--border-soft);
+  --bs-secondary-color: var(--text-muted);
+  --bs-heading-color: var(--text-primary);
+  --bs-link-color: var(--accent);
+  --bs-link-color-rgb: #{red($pastel-lilac), green($pastel-lilac), blue($pastel-lilac)};
+  --bs-link-hover-color: #{lighten($pastel-lilac, 6%)};
+  --bs-link-hover-color-rgb: #{red(lighten($pastel-lilac, 6%)), green(lighten($pastel-lilac, 6%)), blue(lighten($pastel-lilac, 6%))};
+
+  .text-muted {
+    color: var(--text-muted) !important;
+  }
+
+  .ts-control,
+  .ts-control input,
+  .ts-dropdown {
+    background-color: var(--bg-card);
+    border-color: var(--border-soft);
+    color: var(--text-primary);
+  }
+
+  .ts-dropdown .active {
+    background-color: #{mix($pastel-lilac, $dark-surface, 25%)};
+    color: var(--text-primary);
+  }
+
+  .btn-primary {
+    --bs-btn-bg: #{mix($pastel-lilac, $dark-surface, 75%)};
+    --bs-btn-border-color: #{mix($pastel-lilac, $dark-surface, 75%)};
+    --bs-btn-color: #{$dark-surface};
+    --bs-btn-hover-bg: #{$pastel-lilac};
+    --bs-btn-hover-border-color: #{$pastel-lilac};
+    --bs-btn-hover-color: #{$dark-surface};
+    --bs-btn-active-bg: #{$pastel-lilac};
+    --bs-btn-active-border-color: #{$pastel-lilac};
+    --bs-btn-active-color: #{$dark-surface};
+    --bs-btn-disabled-bg: #{mix($pastel-lilac, $dark-surface, 45%)};
+    --bs-btn-disabled-border-color: #{mix($pastel-lilac, $dark-surface, 45%)};
+    --bs-btn-disabled-color: #{$dark-surface};
+  }
+
+  .btn-outline-danger {
+    --bs-btn-color: #{$pastel-rose};
+    --bs-btn-border-color: #{mix($pastel-rose, $dark-surface, 55%)};
+    --bs-btn-hover-bg: #{$pastel-rose};
+    --bs-btn-hover-border-color: #{$pastel-rose};
+    --bs-btn-hover-color: #{$dark-surface};
+    --bs-btn-active-bg: #{$pastel-rose};
+    --bs-btn-active-border-color: #{$pastel-rose};
+    --bs-btn-active-color: #{$dark-surface};
+  }
+}
+
+//////////////////////////////////////
 /// General
 
 .form-control,
@@ -96,14 +204,14 @@
 /// Questions
 
 .questions {
-  color: $yellow-500;
+  color: var(--question-heading);
 }
 
 .question-row {
   @extend .slave-row; // Inherit all properties from .slave-row
-  background-color: $yellow-400;
-  color: #fff;
-  border: 1px solid $yellow-200;
+  background-color: var(--question-row-bg);
+  color: var(--question-row-text);
+  border: 1px solid var(--question-row-border);
   border-radius: 1px;
   display: flex;
   align-items: center;
@@ -121,8 +229,8 @@
   }
 
   .title {
-    background-color: $yellow-100;
-    color: $gray-700;
+    background-color: var(--question-title-bg);
+    color: var(--question-title-text);
     text-decoration: none;
   }
 }
@@ -131,7 +239,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: $gray-700;
+  color: var(--question-title-text);
   font-size: 0.85em;
 }
 
@@ -151,11 +259,11 @@
 
 .question-form {
   @extend .knowledge-form; // Inherit all properties from .knowledge-form
-  background-color: $yellow-500;
+  background-color: var(--question-form-bg);
   color: #ddd;
 
   .form-label {
-    color: $indigo-700;
+    color: var(--question-label);
     font-size: 14px;
   }
 }
@@ -199,11 +307,11 @@
 /// Group
 
 .groups {
-  color: $teal-300;
+  color: var(--group-heading);
 }
 
 .groups-border {
-  border: 3px solid $teal-200;
+  border: 3px solid var(--group-row-border);
   border-radius: 3px;
 }
 
@@ -213,8 +321,8 @@
 
 .group-row {
   @extend .knowledge-row; // Inherit all properties from .knowledge-row
-  background-color: $teal-200;
-  color: #fff;
+  background-color: var(--group-row-bg);
+  color: var(--group-row-text);
   padding: 0.02rem 4px;
 
   .selected {
@@ -223,9 +331,8 @@
   }
 
   .title {
-    background-color: $teal-100;
-    // background-color: $teal-100;
-    color: $teal-700;
+    background-color: var(--group-title-bg);
+    color: var(--group-title-text);
     text-decoration: none;
   }
 }
@@ -249,7 +356,7 @@
 }
 
 .group-row-description {
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--group-description);
   font-size: 0.85em;
 }
 
@@ -283,7 +390,7 @@
 }
 
 .group-row-error {
-  color: $red-300;
+  color: light-dark(#{$red-300}, #{$pastel-rose});
   font-size: 0.85em;
 }
 
@@ -299,11 +406,11 @@
 
 .group-form {
   @extend .knowledge-form; // Inherit all properties from .knowledge-form 
-  background-color: $teal-200;
+  background-color: var(--group-form-bg);
   color: #ddd;
 
   .form-label {
-    color: rgba(33, 37, 41, 0.75);
+    color: var(--group-label);
     font-size: 14px;
   }
 }
@@ -313,14 +420,14 @@
 /////////////////////////////
 /// Answer
 .answers {
-  color: $cyan-500;
+  color: var(--answer-heading);
 }
 
 .answer-row {
   @extend .slave-row; // Inherit all properties from .slave-row
-  background-color: $cyan-400;
-  color: #fff;
-  border: 1px solid $cyan-200;
+  background-color: var(--answer-row-bg);
+  color: var(--answer-row-text);
+  border: 1px solid var(--answer-row-border);
   border-radius: 1px;
   display: flex;
   align-items: center;
@@ -343,13 +450,13 @@
 }
 
 .answer-row-selected {
-  background-color: $cyan-500;
-  color: #fff;
+  background-color: var(--answer-selected-bg);
+  color: var(--answer-row-text);
 }
 
 .answer-row-title {
-  background-color: $cyan-100;
-  color: $gray-700;
+  background-color: var(--answer-title-bg);
+  color: var(--answer-title-text);
   text-decoration: none;
 }
 
@@ -369,11 +476,11 @@
 
 .answer-form {
   @extend .knowledge-form; // Inherit all properties from .knowledge-form
-  background-color: $cyan-500;
+  background-color: var(--answer-form-bg);
   color: #ddd;
 
   .form-label {
-    color: $teal-700;
+    color: var(--answer-label);
     font-size: 14px;
   }
 }
@@ -405,7 +512,7 @@
 }
 
 .assigned-answers-section {
-  border-top: 1px solid $gray-300;
+  border-top: 1px solid var(--border-soft);
   padding-top: 0.75rem;
   margin-top: 0.5rem;
 }
@@ -413,14 +520,14 @@
 /////////////////////////////
 /// Document
 .documents {
-  color: $orange-500;
+  color: var(--document-heading);
 }
 
 .document-row {
   @extend .slave-row; // Inherit all properties from .slave-row
-  background-color: $orange-400;
-  color: #fff;
-  border: 1px solid $orange-200;
+  background-color: var(--document-row-bg);
+  color: var(--document-row-text);
+  border: 1px solid var(--document-row-border);
   border-radius: 1px;
   display: flex;
   align-items: center;
@@ -434,8 +541,8 @@
 }
 
 .document-row-title {
-  background-color: $orange-100;
-  color: $gray-700;
+  background-color: var(--document-title-bg);
+  color: var(--document-title-text);
   text-decoration: none;
 }
 
@@ -462,8 +569,8 @@
 
 .document-group-row {
   @extend .knowledge-row; // Inherit all properties from .knowledge-row
-  background-color: $orange-300;
-  color: #fff;
+  background-color: var(--document-group-bg);
+  color: var(--document-row-text);
   padding-top: 1px;
   padding-bottom: 1px;
   margin-bottom: 0.25rem;
@@ -482,8 +589,8 @@
 }
 
 .document-group-row-name {
-  background-color: $orange-100;
-  color: $gray-700;
+  background-color: var(--document-title-bg);
+  color: var(--document-title-text);
 }
 
 .document-group-row-toggle {
@@ -505,11 +612,11 @@
 
 .document-form {
   @extend .knowledge-form; // Inherit all properties from .knowledge-form
-  background-color: $orange-500;
+  background-color: var(--document-form-bg);
   color: #ddd;
 
   .form-label {
-    color: $teal-700;
+    color: var(--document-label);
     font-size: 14px;
   }
 }
@@ -531,7 +638,7 @@
   max-height: 7.5rem; // ~5 lines
   overflow-y: auto;
   white-space: normal;
-  border: 1px solid $gray-300;
+  border: 1px solid var(--border-soft);
   border-radius: 4px;
 }
 
@@ -611,11 +718,12 @@
     width: 80%;
 
     p {
-      border: 1px solid $gray-300;
+      border: 1px solid var(--border-soft);
       border-radius: 8px;
       padding: 0.75rem 1rem;
-      background-color: #fff;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.45));
     }
 }
 
@@ -645,7 +753,7 @@
   height: 100vh;
   width: 320px;
   max-width: 90vw;
-  background-color: $body-bg;
+  background-color: var(--bg-surface);
   box-shadow: -2px 0 8px rgba(0, 0, 0, 0.2);
   padding: 1rem;
   overflow-y: auto;
@@ -661,9 +769,9 @@
 }
 
 .sidebar-answer-card {
-  border: 1px solid $cyan-200;
+  border: 1px solid var(--answer-row-border);
   border-radius: 4px;
-  background-color: $cyan-100;
+  background-color: light-dark(#{$cyan-100}, #{mix($pastel-blue, $dark-surface, 12%)});
   padding: 0.75rem;
   display: flex;
   flex-direction: column;
@@ -672,7 +780,7 @@
 }
 
 .sidebar-related-documents {
-  border-top: 1px solid $cyan-200;
+  border-top: 1px solid var(--answer-row-border);
   margin-top: 0.75rem;
   padding-top: 0.5rem;
   flex: 1;
@@ -681,16 +789,16 @@
 }
 
 .sidebar-related-document {
-  background-color: $orange-100;
+  background-color: light-dark(#{$orange-100}, #{mix($pastel-peach, $dark-surface, 14%)});
   border-radius: 3px;
   padding: 0.25rem 0.5rem;
   margin-top: 0.35rem;
 
   .title {
-    color: $orange-700;
+    color: light-dark(#{$orange-700}, #{$pastel-peach});
   }
 }
 
 .sidebar-related-document-snippet {
-  color: $gray-700;
+  color: light-dark(#{$gray-700}, #a0a0a0);
 }
