@@ -34,7 +34,6 @@ export default function NavBar({ onToggleSidebar }) {
         <Navbar.Toggle aria-controls="main-nav" />
         <Navbar.Collapse id="main-nav">
           <Nav className="me-auto">
-            {user && <Nav.Link as={NavLink} to="/groups">{t('Groups')}</Nav.Link>}
             <Nav.Link as={NavLink} to="/groups">{t('Questions')}</Nav.Link>
             {user && <Nav.Link as={NavLink} to="/answers">{t('Answers')}</Nav.Link>}
             {user && <Nav.Link as={NavLink} to="/documents">{t('Documents')}</Nav.Link>}
