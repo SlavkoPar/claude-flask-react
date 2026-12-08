@@ -20,13 +20,13 @@ export default function Answers() {
   const [name, setName] = useState('')
 
   return (
-    <Container>
-      <div className="d-flex justify-content-between align-items-center mb-3">
+    <Container className="compact-page">
+      <div className="d-flex justify-content-between align-items-center mb-2">
         <h1>{t('Answers')}</h1>
-        <Button as={Link} to="/answers/add" variant="primary">{t('Add answer')}</Button>
+        <Button as={Link} to="/answers/add" variant="primary" size="sm">{t('Add answer')}</Button>
       </div>
       <AsyncAutocomplete
-        className="form-input mb-3"
+        className="form-input mb-2"
         placeholder={t('Filter by name')}
         fetchOptions={fetchAnswerOptions}
         onInputChange={setName}

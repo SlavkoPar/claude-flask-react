@@ -54,7 +54,8 @@ export default function Row({ group, onChange }) {
           {group.num_of_questions}
         </span>
         <div className="group-row-actions">
-          {group.num_of_questions === 0 && (
+          {/* The count covers the child groups too; a group with child groups has no questions of its own. */}
+          {(group.has_child_groups || group.num_of_questions === 0) && (
             <Link to={`/groups/add?parent=${group.id}`} className="group-row-add-link">{t('add group')}</Link>
           )}
           {!group.has_child_groups && (

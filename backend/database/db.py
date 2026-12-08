@@ -218,6 +218,9 @@ def init_db():
     # for a document's PDF (uploaded at import/creation time) so callers like
     # /api/chat can reference it without re-uploading the same bytes.
     _add_column(conn, "documents", "claude_file_id TEXT")
+    # Counts stored before a group's count included its child groups.
+    _recompute_all_num_of_questions(conn)
+    conn.commit()
     conn.close()
 
 
@@ -344,10 +347,7 @@ def seed_questions():
             (q["id"], 1, q["group_id"], q["text"], q["description"], q["created_at"]),
         )
     _sync_id_sequence(conn, "questions")
-    conn.execute("""
-        UPDATE groups SET num_of_questions =
-            (SELECT COUNT(*) FROM questions q WHERE q.group_id = groups.id)
-    """)
+    _recompute_all_num_of_questions(conn)
     conn.commit()
     conn.close()
 
@@ -713,6 +713,8 @@ def update_group(group_id, name, parent_id, description):
         _recompute_has_child_groups(conn, old_parent_id)
         if parent_id != old_parent_id:
             _recompute_has_child_groups(conn, parent_id)
+            _recompute_num_of_questions(conn, old_parent_id)
+            _recompute_num_of_questions(conn, parent_id)
         conn.commit()
     finally:
         conn.close()
@@ -728,6 +730,7 @@ def delete_group(group_id):
     try:
         conn.execute("DELETE FROM groups WHERE id = ?", (group_id,))
         _recompute_has_child_groups(conn, old_parent_id)
+        _recompute_num_of_questions(conn, old_parent_id)
         conn.commit()
     finally:
         conn.close()
@@ -755,11 +758,37 @@ def get_question(question_id):
 
 
 def _recompute_num_of_questions(conn, group_id):
-    conn.execute(
-        "UPDATE groups SET num_of_questions = "
-        "(SELECT COUNT(*) FROM questions q WHERE q.group_id = groups.id) WHERE id = ?",
-        (group_id,),
-    )
+    """Sets the question count of the group and of every group above it. A
+    group's count is its own questions plus the counts of its child groups,
+    so it covers the whole branch."""
+    seen = set()
+    while group_id is not None and group_id not in seen:
+        seen.add(group_id)
+        conn.execute(
+            "UPDATE groups SET num_of_questions = "
+            "(SELECT COUNT(*) FROM questions q WHERE q.group_id = groups.id) + "
+            "(SELECT COALESCE(SUM(c.num_of_questions), 0) FROM groups c WHERE c.parent_id = groups.id) "
+            "WHERE id = ?",
+            (group_id,),
+        )
+        row = conn.execute("SELECT parent_id FROM groups WHERE id = ?", (group_id,)).fetchone()
+        group_id = row["parent_id"] if row else None
+
+
+def _recompute_all_num_of_questions(conn):
+    """Sets the question count of every group: its own questions plus those
+    of all the groups below it."""
+    parents = {r["id"]: r["parent_id"] for r in conn.execute("SELECT id, parent_id FROM groups").fetchall()}
+    totals = dict.fromkeys(parents, 0)
+    own = conn.execute("SELECT group_id, COUNT(*) AS n FROM questions GROUP BY group_id").fetchall()
+    for row in own:
+        group_id, seen = row["group_id"], set()
+        while group_id in parents and group_id not in seen:  # the group and each group above it
+            seen.add(group_id)
+            totals[group_id] += row["n"]
+            group_id = parents[group_id]
+    for group_id, total in totals.items():
+        conn.execute("UPDATE groups SET num_of_questions = ? WHERE id = ?", (total, group_id))
 
 
 def _question_embedding_text(text, description):

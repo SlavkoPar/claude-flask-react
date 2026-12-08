@@ -72,18 +72,18 @@ export default function Group() {
   if (loading) return <div className="group-spinner">{t('Loading…')}</div>
 
   return (
-    <Container>
+    <Container className="compact-page">
       <h1>{isEdit ? t('Edit group') : t('Add group')}</h1>
       {error && <Alert variant="danger">{t(error)}</Alert>}
-      <Form className="group-form p-3" onSubmit={handleSubmit}>
-        <Form.Group className="mb-3">
+      <Form className="group-form p-2" onSubmit={handleSubmit}>
+        <Form.Group className="mb-2">
           <Form.Label>{t('Name')}</Form.Label>
           <Form.Control
             value={values.name}
             onChange={e => setValues(v => ({ ...v, name: e.target.value }))}
           />
         </Form.Group>
-        <Form.Group className="mb-3">
+        <Form.Group className="mb-2">
           <Form.Label>{t('Parent group')}</Form.Label>
           <Form.Select
             value={values.parent_id ?? ''}
@@ -97,11 +97,11 @@ export default function Group() {
               ))}
           </Form.Select>
         </Form.Group>
-        <Form.Group className="mb-3">
+        <Form.Group className="mb-2">
           <Form.Label>{t('Description')}</Form.Label>
           <Form.Control
             as="textarea"
-            rows={3}
+            rows={2}
             value={values.description}
             onChange={e => setValues(v => ({ ...v, description: e.target.value }))}
           />

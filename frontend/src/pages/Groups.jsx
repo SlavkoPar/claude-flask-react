@@ -18,12 +18,12 @@ export default function Groups() {
   }, [])
 
   return (
-    <Container>
-      <div className="d-flex justify-content-between align-items-center mb-3">
+    <Container className="compact-page">
+      <div className="d-flex justify-content-between align-items-center mb-2">
         <h1>{t('Groups')}</h1>
-        <Button as={Link} to="/groups/add" variant="primary">{t('Add group')}</Button>
+        <Button as={Link} to="/groups/add" variant="primary" size="sm">{t('Add group')}</Button>
       </div>
-      <Form className="groups-border p-3 mb-3">
+      <Form className="groups-border p-2 mb-2">
         <Row className="g-2">
           <Col md={6}>
             <Form.Control
