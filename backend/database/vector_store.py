@@ -27,8 +27,16 @@ _indexes = {}  # namespace -> faiss index, one per embedded table (documents, an
 _lock = threading.Lock()
 
 
+# A namespace whose embedded text changed gets a new tag here, so its old
+# index file is no longer read and the index is rebuilt from the database rows.
+# "documents": the document's text (before: the stored JSON with its file name
+# and page list, which put some documents out of reach of every question).
+_INDEX_TAGS = {"documents": "text."}
+
+
 def _index_path(namespace):
-    return os.path.join(os.path.dirname(__file__), f"faiss_{namespace}.{EMBEDDING_MODEL_NAME}.index")
+    tag = _INDEX_TAGS.get(namespace, "")
+    return os.path.join(os.path.dirname(__file__), f"faiss_{namespace}.{tag}{EMBEDDING_MODEL_NAME}.index")
 
 
 def _get_model():

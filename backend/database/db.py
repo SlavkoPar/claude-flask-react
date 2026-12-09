@@ -1148,7 +1148,11 @@ ANSWER_MATCH_MAX_DISTANCE = 1.1  # a saved answer offered for a question it is n
 
 
 def _document_embedding_text(description, content):
-    return f"{description}\n\n{content}"
+    """What is embedded for a document: its description and its text. The
+    text, not the stored content: for an uploaded file that is JSON (file
+    name, page list), and embedding it as such put some documents too far
+    from any question to be found."""
+    return f"{description}\n\n{_document_full_text(content)}"
 
 
 # Words shorter than this are too generic to safely match a filename against a
