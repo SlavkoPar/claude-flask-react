@@ -82,6 +82,9 @@ export default function QuestionsSection({ groupId }) {
               <img src={aIcon} alt={t('Assigned answers')} className="question-row-answers-a-icon" />
               {q.num_of_assigned_answers}
             </span>
+            <span className="question-row-answers" title={t('Number of times asked')}>
+              {t('asked')}: {q.num_of_hits}
+            </span>
             <Button type="button" variant="outline-danger" size="sm" aria-label={t('Delete question')} onClick={() => handleDelete(q.id)}>✕</Button>
           </div>
         ))

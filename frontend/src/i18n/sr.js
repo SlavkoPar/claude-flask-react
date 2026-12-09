@@ -250,4 +250,7 @@ export default {
   'You are not in a workspace yet. Create one here.': 'Još niste ni u jednom radnom prostoru. Napravite ga ovde.',
   'You are already in a workspace': 'Već ste u radnom prostoru',
   'Moler mobile app': 'Mobilna aplikacija Moler',
+  'asked': 'pitano',
+  'Number of times asked': 'Koliko puta je pitano',
+  'Asked {n} times': 'Pitano {n} puta',
 }

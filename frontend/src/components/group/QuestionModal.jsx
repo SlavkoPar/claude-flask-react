@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Modal, Form, Button, Alert } from 'react-bootstrap'
 import { SERVER_URL } from '../../config'
 import AssignedAnswersSection from './AssignedAnswersSection'
@@ -21,7 +21,7 @@ async function saveQuestion(groupId, question, values) {
 }
 
 export default function QuestionModal({ groupId, question, onSaved, onClose }) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const [values, setValues] = useState({
     text: question?.text || '',
     description: question?.description || '',
@@ -29,6 +29,15 @@ export default function QuestionModal({ groupId, question, onSaved, onClose }) {
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const initialValuesRef = useRef(values)
+  const [hits, setHits] = useState([]) // who asked the question and when
+
+  useEffect(() => {
+    if (!question?.id) return
+    fetch(`${SERVER_URL}/api/questions/${question.id}/hits`, { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : []))
+      .then(setHits)
+      .catch(() => {})
+  }, [question?.id])
   const isDirty = JSON.stringify(values) !== JSON.stringify(initialValuesRef.current)
 
   const handleSubmit = async e => {
@@ -72,6 +81,20 @@ export default function QuestionModal({ groupId, question, onSaved, onClose }) {
               onChange={e => setValues(v => ({ ...v, description: e.target.value }))}
             />
           </Form.Group>
+          {question?.id && (
+            <div className="mb-3">
+              <h5 className="mb-1">{t('Asked {n} times', { n: hits.length })}</h5>
+              {hits.length > 0 && (
+                <ul className="question-hits small mb-0">
+                  {hits.map(h => (
+                    <li key={h.id}>
+                      {h.user_name}, {new Date(h.created_at.replace(' ', 'T') + 'Z').toLocaleString(lang)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {question?.id ? (
             <AssignedAnswersSection questionId={question.id} />
           ) : (

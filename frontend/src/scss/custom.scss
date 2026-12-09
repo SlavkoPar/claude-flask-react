@@ -253,6 +253,11 @@ $pastel-rose: #f3a9b8; // errors, delete
   height: 1em;
 }
 
+.question-hits {
+  max-height: 6rem; // a few lines visible, scroll for the rest
+  overflow-y: auto;
+}
+
 .question-spinner {
   color: $yellow-500
 }

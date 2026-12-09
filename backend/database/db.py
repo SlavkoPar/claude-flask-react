@@ -194,6 +194,16 @@ def init_db():
             created_at TEXT DEFAULT (datetime('now'))
         )
     """)
+    # One row each time a user asks a question in the search sidebar: who and when.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS question_hits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            question_id INTEGER NOT NULL REFERENCES questions(id),
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            created_at TEXT DEFAULT (datetime('now'))
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_question_hits_question ON question_hits (question_id)")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -742,8 +752,9 @@ def delete_group(group_id):
 def get_questions(group_id):
     conn = get_db()
     rows = conn.execute(
-        "SELECT id, group_id, text, description, num_of_assigned_answers, created_at FROM questions "
-        "WHERE group_id = ? ORDER BY id",
+        "SELECT id, group_id, text, description, num_of_assigned_answers, created_at, "
+        "(SELECT COUNT(*) FROM question_hits h WHERE h.question_id = questions.id) AS num_of_hits "
+        "FROM questions WHERE group_id = ? ORDER BY id",
         (group_id,),
     ).fetchall()
     conn.close()
@@ -755,6 +766,29 @@ def get_question(question_id):
     row = conn.execute("SELECT * FROM questions WHERE id = ?", (question_id,)).fetchone()
     conn.close()
     return dict(row) if row else None
+
+
+def add_question_hit(question_id, user_id):
+    """Records that the user asked the question now."""
+    conn = get_db()
+    try:
+        conn.execute("INSERT INTO question_hits (question_id, user_id) VALUES (?, ?)", (question_id, user_id))
+        conn.commit()
+    finally:
+        conn.close()
+    logger.info("questions/hit id=%s user_id=%s", question_id, user_id)
+
+
+def get_question_hits(question_id):
+    """Who asked the question and when (UTC), the latest first."""
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT h.id, h.user_id, u.name AS user_name, h.created_at FROM question_hits h "
+        "JOIN users u ON u.id = h.user_id WHERE h.question_id = ? ORDER BY h.id DESC",
+        (question_id,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 def _recompute_num_of_questions(conn, group_id):
@@ -964,6 +998,7 @@ def delete_question(question_id):
         group_id = old["group_id"] if old else None
         # history rows (fixed / not fixed clicks) reference the question too
         conn.execute("DELETE FROM history WHERE question_id = ?", (question_id,))
+        conn.execute("DELETE FROM question_hits WHERE question_id = ?", (question_id,))
         conn.execute("DELETE FROM question_answers WHERE question_id = ?", (question_id,))
         conn.execute("DELETE FROM questions WHERE id = ?", (question_id,))
         if group_id is not None:

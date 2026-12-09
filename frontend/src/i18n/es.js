@@ -251,4 +251,7 @@ export default {
   'You are not in a workspace yet. Create one here.': 'Aún no está en ningún espacio de trabajo. Cree uno aquí.',
   'You are already in a workspace': 'Ya está en un espacio de trabajo',
   'Moler mobile app': 'Aplicación móvil Moler',
+  'asked': 'preguntada',
+  'Number of times asked': 'Número de veces preguntada',
+  'Asked {n} times': 'Preguntada {n} veces',
 }

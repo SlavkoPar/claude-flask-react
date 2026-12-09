@@ -48,6 +48,8 @@ from database.db import (
     update_group,
     delete_group,
     get_questions,
+    add_question_hit,
+    get_question_hits,
     get_question,
     create_question,
     create_question_from_filter,
@@ -1053,6 +1055,7 @@ def questions_ask():
     if created:
         group_id = get_or_create_uncategorized_group(user_id)
         question = get_question(create_question(user_id, group_id, text, None))
+    add_question_hit(question["id"], user_id)
     logger.info("questions/ask text=%r -> question id=%s (%s)", text, question["id"], "new" if created else "existing")
     return jsonify(question), 201 if created else 200
 
@@ -1083,6 +1086,7 @@ def questions_create_from_filter():
         logger.info("questions/from-filter text=%r -> no matching document content", text)
         return jsonify({"error": "Filter text was not found verbatim in any matched document",
                         "usage": claude_client.usage_summary()}), 404
+    add_question_hit(question["id"], user_id)
     logger.info("questions/from-filter text=%r -> question id=%s %r", text, question["id"], question["text"])
     return jsonify({**question, "usage": claude_client.usage_summary()}), 201
 
@@ -1108,6 +1112,29 @@ def questions_claude_answer(question_id):
     if result is None:
         return jsonify({"error": "Question not found"}), 404
     return jsonify({**result, "usage": claude_client.usage_summary()})
+
+
+@app.route("/api/questions/<int:question_id>/hits")
+def questions_hits(question_id):
+    """Who asked the question and when: [{"user_name", "created_at" (UTC)}], the latest first."""
+    if not _current_user_id():
+        return jsonify({"error": "Not authenticated"}), 401
+    if not get_question(question_id):
+        return jsonify({"error": "Question not found"}), 404
+    return jsonify(get_question_hits(question_id))
+
+
+@app.route("/api/questions/<int:question_id>/hits", methods=["POST"])
+def questions_add_hit(question_id):
+    """The signed-in user picked this saved question in the search sidebar.
+    (/ask and /from-filter record the hit themselves.)"""
+    user_id = _current_user_id()
+    if not user_id:
+        return jsonify({"error": "Not authenticated"}), 401
+    if not get_question(question_id):
+        return jsonify({"error": "Question not found"}), 404
+    add_question_hit(question_id, user_id)
+    return jsonify({"num_of_hits": len(get_question_hits(question_id))}), 201
 
 
 @app.route("/api/questions/<int:question_id>/candidate-answers")

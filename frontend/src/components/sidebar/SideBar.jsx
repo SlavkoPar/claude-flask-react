@@ -65,6 +65,11 @@ async function fetchCandidateAnswers(questionId) {
   return res.json()
 }
 
+// Records that the user asked this saved question (who and when).
+function recordHit(questionId) {
+  fetch(`${SERVER_URL}/api/questions/${questionId}/hits`, { method: 'POST', credentials: 'include' }).catch(() => {})
+}
+
 async function markFixed(questionId, answerId) {
   const res = await fetch(`${SERVER_URL}/api/questions/${questionId}/answers/${answerId}/fixed`, {
     method: 'POST',
@@ -135,8 +140,10 @@ export default function SideBar({ open, onClose }) {
       .finally(() => setChatLoading(false))
   }
 
-  const handleSelectQuestion = option => {
+  // alreadyCounted: the question comes from "Ask", which recorded the hit on the server.
+  const handleSelectQuestion = (option, alreadyCounted = false) => {
     if (!option) return
+    if (alreadyCounted !== true) recordHit(option.id)
     setCost(null)
     setQuestion(option)
     setIndex(0)
@@ -188,7 +195,7 @@ export default function SideBar({ open, onClose }) {
     setError(null)
     try {
       const saved = await askQuestion(text)
-      handleSelectQuestion({ id: saved.id, label: saved.text })
+      handleSelectQuestion({ id: saved.id, label: saved.text }, true)
     } catch (e) {
       setError(e.message)
     } finally {

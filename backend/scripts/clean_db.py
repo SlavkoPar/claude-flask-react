@@ -14,7 +14,7 @@ from database import claude_client, vector_store
 
 logger = logging.getLogger(__name__)
 
-TABLES = ["history", "question_answers", "documents", "questions", "answers", "groups"]
+TABLES = ["history", "question_hits", "question_answers", "documents", "questions", "answers", "groups"]
 
 FAISS_NAMESPACES = ("questions", "answers", "documents")
 
