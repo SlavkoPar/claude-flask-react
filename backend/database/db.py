@@ -157,6 +157,15 @@ def init_db():
     conn.commit()
     conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_questions_text ON questions (text)")
     conn.commit()
+    # Migration: the language a question is written in ("sr", "en", "es"), so
+    # the search sidebar lists the questions of the selected language. NULL:
+    # not known, listed in every language.
+    _add_column(conn, "questions", "lang TEXT")
+    for row in conn.execute("SELECT id, text FROM questions WHERE lang IS NULL").fetchall():
+        guessed = guess_language(row["text"])
+        if guessed:
+            conn.execute("UPDATE questions SET lang = ? WHERE id = ?", (guessed, row["id"]))
+    conn.commit()
     conn.close()
 
     conn = get_db()
@@ -838,13 +847,49 @@ def backfill_question_embeddings():
     )
 
 
-def create_question(user_id, group_id, text, description):
+QUESTION_LANGUAGES = ("sr", "en", "es")
+
+# Words and letters that tell the three languages apart in a short question.
+_LANGUAGE_WORDS = {
+    "sr": {"kako", "kada", "kad", "gde", "šta", "sta", "što", "koji", "koja", "koje", "je", "li", "da",
+           "za", "na", "sa", "od", "ili", "zašto", "zasto", "koliko", "treba", "može", "moze", "su", "ne",
+           "se", "i", "u", "čemu", "kojim", "najbolje", "vreme"},
+    "en": {"the", "is", "are", "what", "when", "how", "to", "of", "and", "in", "for", "do", "does", "can",
+           "which", "why", "should", "it", "on", "with", "best", "where", "my", "be", "time"},
+    "es": {"el", "la", "los", "las", "qué", "que", "cómo", "como", "cuándo", "cuando", "es", "de", "y",
+           "en", "para", "por", "un", "una", "del", "con", "dónde", "donde", "cuál", "cual", "puedo",
+           "debo", "mejor", "se"},
+}
+_LANGUAGE_LETTERS = {"sr": "čćšžđ", "en": "", "es": "¿¡ñáéíóú"}
+
+
+def guess_language(text):
+    """The language ("sr", "en" or "es") a question is most likely written
+    in, or None when the text does not say clearly."""
+    lowered = (text or "").lower()
+    words = "".join(ch if ch.isalpha() else " " for ch in lowered).split()
+    scores = {
+        lang: sum(w in _LANGUAGE_WORDS[lang] for w in words)
+        + 2 * sum(letter in lowered for letter in _LANGUAGE_LETTERS[lang])
+        for lang in QUESTION_LANGUAGES
+    }
+    best, second = sorted(scores.values(), reverse=True)[:2]
+    if best == 0 or best == second:
+        return None
+    return max(scores, key=scores.get)
+
+
+def create_question(user_id, group_id, text, description, lang=None):
+    """lang: the language the question is written in, when the caller knows
+    it (the language selected in the UI); otherwise it is guessed from the text."""
+    if lang not in QUESTION_LANGUAGES:
+        lang = guess_language(text)
     conn = get_db()
     try:
         cursor = conn.execute(
-            "INSERT INTO questions (user_id, group_id, text, description, modified_at) "
-            "VALUES (?, ?, ?, ?, datetime('now'))",
-            (user_id, group_id, text, description),
+            "INSERT INTO questions (user_id, group_id, text, description, lang, modified_at) "
+            "VALUES (?, ?, ?, ?, ?, datetime('now'))",
+            (user_id, group_id, text, description, lang),
         )
         question_id = cursor.lastrowid
         _recompute_num_of_questions(conn, group_id)
@@ -959,7 +1004,7 @@ def create_question_from_filter(user_id, text, lang=None):
         found = find_question_by_text(sentence)
         if not found:
             group_id = get_or_create_uncategorized_group(user_id)
-            question_id = create_question(user_id, group_id, sentence, None)
+            question_id = create_question(user_id, group_id, sentence, None, lang)  # Claude wrote it in lang
             found = get_question(question_id)
             for answer_id in answer_ids:
                 if not _is_answer_assigned(found["id"], answer_id):
@@ -1583,20 +1628,28 @@ def unassign_answer(question_id, answer_id):
 QUESTION_MATCH_MAX_DISTANCE = 1.0
 
 
-def search_questions(query, limit=20):
+def search_questions(query, limit=20, lang=None):
+    """The saved questions closest in meaning to the query, the closest first.
+    lang ("sr", "en", "es"): only the questions written in that language, and
+    those whose language is not known. The match is by meaning, so without
+    lang a query finds questions in every language."""
     _ensure_embeddings("questions")
-    matches = vector_store.search("questions", query, k=limit, max_distance=QUESTION_MATCH_MAX_DISTANCE)
+    if lang not in QUESTION_LANGUAGES:
+        lang = None
+    # More than `limit` when filtering: the closest matches may be in other languages.
+    k = limit * 4 if lang else limit
+    matches = vector_store.search("questions", query, k=k, max_distance=QUESTION_MATCH_MAX_DISTANCE)
     if not matches:
         return []
     conn = get_db()
     placeholders = ",".join("?" for _ in matches)
     rows = conn.execute(
-        f"SELECT id, group_id, text FROM questions WHERE id IN ({placeholders})",
+        f"SELECT id, group_id, text, lang FROM questions WHERE id IN ({placeholders})",
         [m["id"] for m in matches],
     ).fetchall()
     conn.close()
-    by_id = {r["id"]: dict(r) for r in rows}
-    return [by_id[m["id"]] for m in matches if m["id"] in by_id]
+    by_id = {r["id"]: dict(r) for r in rows if not lang or r["lang"] in (lang, None)}
+    return [by_id[m["id"]] for m in matches if m["id"] in by_id][:limit]
 
 
 def get_candidate_answers(question_id, k=10):

@@ -4,7 +4,7 @@ import { SERVER_URL } from '../../config'
 import AssignedAnswersSection from './AssignedAnswersSection'
 import { useLang } from '../../context/LanguageContext'
 
-async function saveQuestion(groupId, question, values) {
+async function saveQuestion(groupId, question, values, lang) {
   const isEdit = Boolean(question?.id)
   const res = await fetch(
     isEdit ? `${SERVER_URL}/api/questions/${question.id}` : `${SERVER_URL}/api/questions`,
@@ -12,7 +12,8 @@ async function saveQuestion(groupId, question, values) {
       method: isEdit ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify(isEdit ? values : { ...values, group_id: groupId }),
+      // lang: a new question is taken to be written in the selected language
+      body: JSON.stringify(isEdit ? values : { ...values, group_id: groupId, lang }),
     }
   )
   const data = await res.json()
@@ -46,7 +47,7 @@ export default function QuestionModal({ groupId, question, onSaved, onClose }) {
     setSaving(true)
     setError(null)
     try {
-      await saveQuestion(groupId, question, values)
+      await saveQuestion(groupId, question, values, lang)
       onSaved()
     } catch (err) {
       setError(err.message)

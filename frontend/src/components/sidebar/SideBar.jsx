@@ -5,8 +5,9 @@ import AsyncAutocomplete from '../common/AsyncAutocomplete'
 import { withLineBreaks } from '../../utils/textFormat'
 import { useLang } from '../../context/LanguageContext'
 
-async function searchQuestions(q) {
-  const params = new URLSearchParams({ q })
+// lang: only the questions written in the selected language are listed.
+async function searchQuestions(q, lang) {
+  const params = new URLSearchParams({ q, lang })
   const res = await fetch(`${SERVER_URL}/api/questions/search?${params.toString()}`, { credentials: 'include' })
   if (!res.ok) throw new Error('Failed to search questions')
   const data = await res.json()
@@ -33,12 +34,12 @@ async function createQuestionFromFilter(text, lang) {
   return data
 }
 
-async function askQuestion(text) {
+async function askQuestion(text, lang) {
   const res = await fetch(`${SERVER_URL}/api/questions/ask`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, lang }),
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || 'Failed to save question')
@@ -194,7 +195,7 @@ export default function SideBar({ open, onClose }) {
     setAsking(true)
     setError(null)
     try {
-      const saved = await askQuestion(text)
+      const saved = await askQuestion(text, langRef.current)
       handleSelectQuestion({ id: saved.id, label: saved.text }, true)
     } catch (e) {
       setError(e.message)
@@ -235,7 +236,7 @@ export default function SideBar({ open, onClose }) {
         <AsyncAutocomplete
           className="form-input mb-2"
           placeholder={t('Filter questions')}
-          fetchOptions={searchQuestions}
+          fetchOptions={q => searchQuestions(q, langRef.current)}
           onSelect={handleSelectQuestion}
           onInputChange={q => { filterRef.current = q }}
           onType={text => { typedRef.current = text; setTyped(text) }}

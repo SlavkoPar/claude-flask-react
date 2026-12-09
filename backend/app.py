@@ -670,7 +670,7 @@ def questions_create():
     if error:
         return jsonify({"error": error, "values": values}), 400
     try:
-        question_id = create_question(user_id, int(group_id), values["text"], values["description"])
+        question_id = create_question(user_id, int(group_id), values["text"], values["description"], data.get("lang"))
     except IntegrityError:
         return jsonify({"error": "A question with this text already exists", "values": values}), 400
     return jsonify(get_question(question_id)), 201
@@ -1032,8 +1032,9 @@ def questions_search():
     q = request.args.get("q") or ""
     if not q:
         return jsonify([])
-    results = search_questions(q)
-    logger.info("questions/search q=%r -> %d match(es)", q, len(results))
+    lang = request.args.get("lang")  # the language selected in the UI: only its questions
+    results = search_questions(q, lang=lang)
+    logger.info("questions/search q=%r lang=%s -> %d match(es)", q, lang, len(results))
     return jsonify(results)
 
 
@@ -1054,7 +1055,7 @@ def questions_ask():
     created = question is None
     if created:
         group_id = get_or_create_uncategorized_group(user_id)
-        question = get_question(create_question(user_id, group_id, text, None))
+        question = get_question(create_question(user_id, group_id, text, None, data.get("lang")))
     add_question_hit(question["id"], user_id)
     logger.info("questions/ask text=%r -> question id=%s (%s)", text, question["id"], "new" if created else "existing")
     return jsonify(question), 201 if created else 200
